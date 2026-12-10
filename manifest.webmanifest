@@ -1,6 +1,6 @@
 {
   "name": "Live Markdown Editor",
-  "short_name": "Notas",
+  "short_name": "LME",
   "description": "Editor de notas Markdown ao vivo, offline.",
   "lang": "pt-BR",
   "start_url": "./",
