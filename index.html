@@ -349,7 +349,18 @@ body.dark .st-green{--st-ink:#86dca6;--st-bg:rgba(52,184,96,.17);--st-bd:rgba(80
 body.dark .st-orange{--st-ink:#ffbd80;--st-bg:rgba(249,138,36,.17);--st-bd:rgba(255,160,70,.42)}
 body.dark .st-red{--st-ink:#ffa3a3;--st-bg:rgba(239,68,68,.17);--st-bd:rgba(255,110,110,.42)}
 body.dark .st-yellow{--st-ink:#f0d272;--st-bg:rgba(245,200,40,.15);--st-bd:rgba(245,200,40,.40)}
-body .editor .smart-tag{position:relative;color:var(--st-ink);background:var(--st-bg);box-shadow:inset 0 0 0 1px var(--st-bd);border-radius:7px;padding:1px 8px 1px 6px;margin:0 1px;font-size:.86em;font-weight:620;letter-spacing:.005em;white-space:nowrap;cursor:pointer;transition:background-color .15s,box-shadow .15s}
+body .editor .tag-color-menu{width:214px;padding:10px}
+.tcm-head{padding:2px 2px 8px}
+.tcm-chip{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:top;color:var(--st-ink);background:var(--st-bg);box-shadow:inset 0 0 0 1px var(--st-bd);border-radius:7px;padding:3px 9px 3px 7px;font-size:12px;font-weight:640}
+.tcm-pick{display:flex;align-items:center;gap:10px;padding:8px;border-radius:7px;cursor:pointer;font-size:12px;color:var(--ink)}
+.tcm-pick:hover{background:var(--hover)}
+.tcm-pick input{flex:none;width:28px;height:28px;padding:0;border:0;border-radius:8px;background:none;cursor:pointer}
+.tcm-pick input::-webkit-color-swatch-wrapper{padding:0}
+.tcm-pick input::-webkit-color-swatch{border:1px solid var(--line);border-radius:8px}
+.tcm-pick input::-moz-color-swatch{border:1px solid var(--line);border-radius:8px}
+.tcm-pick code{margin-left:auto;font-size:11px;color:var(--muted);text-transform:uppercase}
+.tag-color-menu button:disabled{opacity:.45;cursor:default;background:transparent}
+.smart-tag{position:relative;color:var(--st-ink);background:var(--st-bg);box-shadow:inset 0 0 0 1px var(--st-bd);border-radius:7px;padding:1px 8px 1px 6px;margin:0 1px;font-size:.86em;font-weight:620;letter-spacing:.005em;white-space:nowrap;cursor:pointer;transition:background-color .15s,box-shadow .15s}
 body .editor .smart-tag::before{content:"#";font-weight:760;opacity:.62;margin-right:.18em}
 body .editor .smart-tag:hover{background:var(--st-bd);box-shadow:inset 0 0 0 1px var(--st-dot)}
 body .editor .smart-tag>.md-token-body{white-space:nowrap}
@@ -402,6 +413,7 @@ body .editor .md-line.list-line>.md-task-glyph.checked,body .sync-dialog button.
 <div id="headingMenu" class="dropdown"><button data-level="h1">H1 — Título principal</button><button data-level="h2">H2 — Título de seção</button><button data-level="h3">H3 — Subtítulo</button><button data-level="p">Parágrafo</button><button data-level="pre">Bloco de código</button></div>
 <div id="markMenu" class="dropdown" aria-label="Cor do destaque"><button data-hl="" title="Destaque padrão" style="--sw:var(--mark)"></button><button data-hl="🔴" title="Vermelho" style="--sw:rgba(239,68,68,.6)"></button><button data-hl="🟠" title="Laranja" style="--sw:rgba(249,138,36,.6)"></button><button data-hl="🟡" title="Amarelo" style="--sw:rgba(245,200,40,.7)"></button><button data-hl="🟢" title="Verde" style="--sw:rgba(52,184,96,.6)"></button><button data-hl="🔵" title="Azul" style="--sw:rgba(56,128,246,.6)"></button><button data-hl="🟣" title="Roxo" style="--sw:rgba(150,82,240,.6)"></button><button data-hl="none" title="Remover destaque" class="sw-none">✕</button></div>
 <div id="noteMenu" class="dropdown" role="menu" aria-label="Ações da nota"></div>
+<div id="tagColorMenu" class="dropdown tag-color-menu" role="dialog" aria-label="Cor da supertag"></div>
 <dialog id="pluginsDialog" class="plugins-dialog" aria-labelledby="pluginsTitle"><header><strong id="pluginsTitle">Plugins</strong><button id="pluginsClose" type="button" aria-label="Fechar">×</button></header><label class="plugin-row"><span class="ico" data-icon="columns"></span><span class="plugin-text"><strong>Abas e painéis</strong><span>Até 3 painéis lado a lado, cada um com suas abas e o histórico ← →. Clique abre na mesma aba, ⌘-clique em nova aba e Alt-clique no painel ao lado. Arraste a divisória para mudar as larguras. Só no computador.</span><em id="slideNote"></em></span><input type="checkbox" id="slideToggle" role="switch" aria-label="Abas e painéis"/></label></dialog>
 <div class="toast" id="toast" aria-live="polite"></div>
 <input type="file" id="importFile" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden/>
@@ -459,7 +471,20 @@ let smartIdx=null,genIdx=null;function dropIdx(){smartIdx=genIdx=null}
 // Fill of a generator item's diamond: its smart tags' colors, side by side (a vertical split once rotated).
 function genGlyphFill(list){const c=[...new Set(list)].slice(0,4).map(t=>`var(--stg-${smartColor(t)})`);if(!c.length)return '';const w=100/c.length;return `linear-gradient(45deg,${c.map((x,i)=>`${x} ${+(i*w).toFixed(2)}% ${+((i+1)*w).toFixed(2)}%`).join(',')})`}
 function smartHash(name){let h=2166136261;for(const c of String(name).toLowerCase())h=Math.imul(h^c.codePointAt(0),16777619);return h>>>0}
-function smartColor(name){const k=String(name).toLowerCase();if(!smartIdx){const count=new Map();for(const n of notes)if(!n.deleted)for(const t of smartNames(n))count.set(t,(count.get(t)||0)+1);smartIdx=new Map();const used=new Set();for(const [t] of [...count].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))){let i=smartHash(t)%SMART_COLORS.length;if(used.size<SMART_COLORS.length)while(used.has(SMART_COLORS[i]))i=(i+1)%SMART_COLORS.length;used.add(SMART_COLORS[i]);smartIdx.set(t,SMART_COLORS[i])}setTimeout(()=>{smartIdx=null},0)}return smartIdx.get(k)||SMART_COLORS[smartHash(k)%SMART_COLORS.length]}
+// Colors the user chose for supertags (right-click one): any color, kept on this device.
+var tagColors=(()=>{try{const o=JSON.parse(localStorage.getItem(key+'-tagcolors'));return o&&typeof o==='object'?o:{}}catch{return {}}})();
+var TAG_HEX={purple:'#9652f0',blue:'#3880f6',green:'#34b860',orange:'#f98a24',red:'#ef4444',yellow:'#e0b21c',teal:'#14b8a6',pink:'#ec4899'};
+function tagHex(name){const h=tagColors?.[String(name).toLowerCase()];return typeof h==='string'&&/^#[0-9a-f]{6}$/i.test(h)?h.toLowerCase():''}
+function tagClass(name){return 'u'+smartHash(String(name).toLowerCase()).toString(36)}
+function hexMix(h,w,t){const v=(x,i)=>parseInt(x.slice(i,i+2),16);return '#'+[1,3,5].map(i=>Math.round(v(h,i)*(1-t)+v(w,i)*t).toString(16).padStart(2,'0')).join('')}
+function hexRgba(h,a){return `rgba(${[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)).join(',')},${a})`}
+// One class per chosen color, with the same variables as the palette classes; text is darkened
+// (or lightened in dark mode) according to the color's brightness so it stays readable.
+function applyTagColors(){let css='';for(const k of Object.keys(tagColors||{})){const h=tagHex(k);if(!h)continue;const c=tagClass(k),lum=[1,3,5].reduce((a,i,j)=>a+parseInt(h.slice(i,i+2),16)*[.2126,.7152,.0722][j],0)/255;
+ css+=`.st-${c}{--st-ink:${hexMix(h,'#000000',Math.min(.7,.12+lum*.55))};--st-bg:${hexRgba(h,.12)};--st-bd:${hexRgba(h,.34)};--st-dot:${h}}body.dark .st-${c}{--st-ink:${hexMix(h,'#ffffff',Math.max(.1,.6-lum*.5))};--st-bg:${hexRgba(h,.19)};--st-bd:${hexRgba(h,.44)}}body{--stg-${c}:${h}}body.dark{--stg-${c}:${hexMix(h,'#ffffff',Math.max(0,.3-lum*.3))}}\n`}
+ let el=$('tagColorStyle');if(!el){el=document.createElement('style');el.id='tagColorStyle';document.head.appendChild(el)}el.textContent=css}
+applyTagColors();
+function smartColor(name){const k=String(name).toLowerCase();if(tagHex(k))return tagClass(k);if(!smartIdx){const count=new Map();for(const n of notes)if(!n.deleted)for(const t of smartNames(n))count.set(t,(count.get(t)||0)+1);smartIdx=new Map();const used=new Set();for(const [t] of [...count].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))){if(tagHex(t))continue;let i=smartHash(t)%SMART_COLORS.length;if(used.size<SMART_COLORS.length)while(used.has(SMART_COLORS[i]))i=(i+1)%SMART_COLORS.length;used.add(SMART_COLORS[i]);smartIdx.set(t,SMART_COLORS[i])}setTimeout(()=>{smartIdx=null},0)}return smartIdx.get(k)||SMART_COLORS[smartHash(k)%SMART_COLORS.length]}
 // Generator index: for each item title, the smart tags written on its items (the note inherits
 // them, as with Tana's supertags) and where it sits: under a parent item, or at the top of a list note.
 function genIndex(){if(genIdx)return genIdx;const idx=new Map();try{for(const L of notes){if(L.deleted||typeof L.md!=='string'||!L.md.includes('[-]'))continue;const stack=[];for(const raw of L.md.split('\n')){if(!raw.trim())continue;const ind=indentCols(raw.match(/^[ \t]*/)[0]);while(stack.length&&stack.at(-1).ind>=ind)stack.pop();const g=genSplit(raw),t=g&&genTitle(raw);if(!t)continue;const k=normalizeWikiName(t),kf=normalizeWikiName(t.replace(/[\/\\:]/g,'-').replace(/^\.+/,''));let e=idx.get(k);if(!e){e={tags:[],parents:[]};idx.set(k,e);if(kf&&kf!==k&&!idx.has(kf))idx.set(kf,e)}for(const m of (' '+g.tail).matchAll(/\s##([\p{L}\p{N}][\p{L}\p{N}_\/-]*)/gu)){const x=m[1].toLowerCase();if(!e.tags.includes(x))e.tags.push(x)}const par=stack.at(-1),pk=par?'t:'+par.k:'n:'+L.id;if(!e.parents.some(p=>p.key===pk))e.parents.push({key:pk,title:par?par.t:'',list:L.id});stack.push({ind,k,t})}}}catch{return idx}genIdx=idx;setTimeout(()=>{genIdx=null},0);return idx}
@@ -1389,6 +1414,20 @@ function openNoteMenu(card,x,y){const id=card.dataset.id,n=notes.find(o=>o.id===
  const items=n.deleted?[it('restore','upload','Restaurar'),'<hr>',it('delete','trash-2','Excluir definitivamente',1)]
   :[it('open','book-open','Abrir'),it('rename','square-pen','Renomear'),it('copy','copy','Copiar Markdown'),it('export','download','Exportar .md'),'<hr>',it('pin','pin',n.pinned?'Desafixar':'Fixar'),...(n.src?[]:[it('archive','archive',n.archived?'Desarquivar':'Arquivar'),it('delete','trash-2','Mover para lixeira',1)])];
  const m=$('noteMenu');m.innerHTML=items.join('');icons();m.classList.add('show');const r=m.getBoundingClientRect();m.style.left=Math.max(8,Math.min(innerWidth-r.width-8,x))+'px';m.style.top=Math.max(8,Math.min(innerHeight-r.height-8,y))+'px'}
+// Right-click a supertag (in the text, the note header or the sidebar): choose its color, any color.
+let tagMenuName='';
+document.addEventListener('contextmenu',e=>{const t=e.target.closest?.('.smart-tag,.meta-tag[data-meta-tag],.nav-item[data-section^="tag:"]');if(!t)return;
+ const name=(t.classList.contains('smart-tag')?t.textContent.replace(/^#+/,''):t.dataset.metaTag?t.dataset.metaTag.replace(/^#+/,''):t.querySelector('.smart-dot')?t.dataset.section.slice(4):'').trim().toLowerCase();
+ if(!name)return;e.preventDefault();openTagColor(name,e.clientX,e.clientY)});
+function openTagColor(name,x,y){closeMenus();tagMenuName=name;const m=$('tagColorMenu'),hex=tagHex(name)||TAG_HEX[smartColor(name)]||'#9652f0';
+ m.innerHTML=`<div class="tcm-head"><span class="tcm-chip st-${smartColor(name)}">##${escapeHtml(name)}</span></div><label class="tcm-pick"><input type="color" id="tcmInput" value="${hex}"/><span>Escolher cor</span><code id="tcmHex">${hex}</code></label><button type="button" id="tcmAuto"${tagHex(name)?'':' disabled'}><span class="ico" data-icon="tag"></span>Cor automática</button>`;
+ icons();m.classList.add('show');const r=m.getBoundingClientRect();m.style.left=Math.max(8,Math.min(innerWidth-r.width-8,x))+'px';m.style.top=Math.max(8,Math.min(innerHeight-r.height-8,y))+'px'}
+function setTagColor(name,hex){if(!name)return;const was=!!tagHex(name);if(hex)tagColors[name]=hex.toLowerCase();else delete tagColors[name];try{localStorage.setItem(key+'-tagcolors',JSON.stringify(tagColors))}catch{}
+ smartIdx=null;applyTagColors();const m=$('tagColorMenu'),chip=m.querySelector('.tcm-chip');if(chip)chip.className='tcm-chip st-'+smartColor(name);if($('tcmHex'))$('tcmHex').textContent=hex||'';if($('tcmAuto'))$('tcmAuto').disabled=!hex;
+ // Switching between the palette and a chosen color changes the class: repaint the tags.
+ if(was!==!!hex){renderEditor(selectionState.anchor,selectionState.focus,false);renderChrome();renderNav()}}
+$('tagColorMenu').addEventListener('input',e=>{if(e.target.id==='tcmInput')setTagColor(tagMenuName,e.target.value)});
+$('tagColorMenu').addEventListener('click',e=>{if(e.target.closest('#tcmAuto')){setTagColor(tagMenuName,null);closeMenus()}});
 $('noteMenu').addEventListener('click',e=>{const b=e.target.closest('[data-note-op]');if(!b)return;const id=menuNoteId;closeMenus();noteMenuAction(id,b.dataset.noteOp)});
 function noteMenuAction(id,op){const n=notes.find(o=>o.id===id);if(!n)return;
  if(op==='delete'){deleteFromList(id);return}
