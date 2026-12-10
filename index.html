@@ -279,25 +279,40 @@ body .editor mark,body .editor span[style*="background-color"],body .editor .kin
 body .editor .hash-tag{color:var(--tag);background:var(--tagbg)}
 /* Brand line at the very top, as in WineOp: blue → purple → crimson. */
 .top-gradient{position:fixed;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,#2563eb 0%,#6d28d9 46%,#c2185b 86%,#e11d48 100%);z-index:200;pointer-events:none}
-/* Plugin: Slide tabs. Panes stick at the left as they scroll off; a covered pane shows its spine. */
-.slide-strip{flex:1;min-height:0;display:flex;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scroll-behavior:smooth}
-.slide-pane{position:sticky;left:calc(var(--i,0)*40px);flex:0 0 var(--pane-w,min(700px,100%));display:flex;flex-direction:column;min-height:0;background:var(--bg);border-left:1px solid var(--line);box-shadow:-14px 0 26px -18px rgba(20,16,40,.35)}
-.slide-pane:first-child{border-left:0;box-shadow:none}
-.pane-head{flex:none;height:38px;display:flex;align-items:center;gap:6px;padding:0 8px 0 18px;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--muted);cursor:pointer}
-.slide-pane.active .pane-head{color:var(--ink);font-weight:650;cursor:default;box-shadow:inset 0 2px 0 var(--accent)}
-.pane-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pane-close{flex:none;width:24px;height:24px;border:0;border-radius:6px;background:transparent;color:var(--muted);font-size:16px;line-height:1;cursor:pointer;opacity:.7}
-.pane-close:hover{background:var(--hover);color:var(--ink);opacity:1}
-.pane-body{flex:1;min-height:0;display:flex;flex-direction:column}
-.pane-body>.paper-scroll{flex:1 1 0%;min-height:0;overflow-y:auto}
-.slide-pane:not(.active) .pane-body{cursor:pointer}
-.slide-pane:not(.active) .pane-copy{pointer-events:none;opacity:.9}
-.slide-pane .paper{max-width:none;padding:34px 44px 110px}
+/* Plugin: Abas e painéis, as in Theophilus. The active tab is paper; the active pane's tab carries the accent line. */
+.ws{flex:1;min-height:0;display:flex;overflow:hidden}
+.ws-leaf{min-width:0;display:flex;flex-direction:column;min-height:0;background:var(--bg)}
+.ws-gutter{flex:none;width:1px;background:var(--line);position:relative;cursor:col-resize}
+.ws-gutter:after{content:"";position:absolute;top:0;bottom:0;left:-4px;right:-4px}
+.ws-gutter:hover,.ws-dragging .ws-gutter{background:var(--accent)}
+.ws-dragging{cursor:col-resize;user-select:none}
+.ws-tabs{flex:none;height:36px;display:flex;align-items:stretch;min-width:0;padding-left:8px;background:var(--panel);border-bottom:1px solid var(--line);overflow:hidden}
+.ws-tab{position:relative;display:flex;align-items:center;gap:6px;flex:0 1 auto;min-width:0;max-width:220px;padding:0 6px 0 12px;font-size:12.5px;color:var(--muted);cursor:pointer;border-right:1px solid var(--line)}
+.ws-tab:first-child{border-left:1px solid var(--line)}
+.ws-tab:hover{color:var(--ink)}
+.ws-tab-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.ws-tab.active{background:var(--bg);color:var(--ink);font-weight:600;margin-bottom:-1px}
+.ws-tab.active:before{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:var(--line)}
+.ws-leaf.active .ws-tab.active:before{background:var(--accent)}
+.ws-tab-close{flex:none;width:18px;height:18px;display:grid;place-items:center;border:0;border-radius:5px;background:transparent;color:var(--muted);font-size:14px;line-height:1;cursor:pointer;opacity:0}
+.ws-tab:hover .ws-tab-close,.ws-tab.active .ws-tab-close{opacity:.75}
+.ws-tab-close:hover{background:var(--line);color:var(--ink);opacity:1}
+.ws-add{align-self:center;flex:none;width:26px;height:26px;margin-left:6px;border:0;border-radius:6px;background:transparent;color:var(--muted);font-size:17px;cursor:pointer}
+.ws-add:hover{background:var(--line);color:var(--ink)}
+.ws-bar{flex:none;height:40px;display:flex;align-items:center;gap:2px;padding:0 14px 0 8px;border-bottom:1px solid var(--line);background:var(--bg)}
+.ws-nav{width:28px;height:28px;border:0;border-radius:6px;background:transparent;color:var(--ink);font-size:15px;cursor:pointer}
+.ws-nav:hover:not(:disabled){background:var(--hover)}
+.ws-nav:disabled{color:var(--line);cursor:default}
+.ws-crumb{min-width:0;margin-left:6px;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ws-folder{color:var(--muted)}
+.ws-body{flex:1;min-height:0;display:flex;flex-direction:column}
+.ws-body>.paper-scroll{flex:1 1 0%;min-height:0;overflow-y:auto}
+.ws-leaf:not(.active) .ws-body{cursor:text}
+.ws-leaf:not(.active) .pane-copy{pointer-events:none}
+.ws-leaf:not(.active) .ws-bar{opacity:.8}
+.ws .paper{max-width:760px;padding:34px 40px 110px}
 .pane-plain{white-space:pre-wrap;color:var(--muted);font-size:14px;line-height:1.7}
-.pane-spine{display:none;position:absolute;top:0;bottom:0;left:0;width:40px;z-index:3;background:var(--panel);border-right:1px solid var(--line);cursor:pointer;padding:16px 0;justify-content:center}
-.pane-spine>span{writing-mode:vertical-rl;font-size:12.5px;font-weight:620;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-height:100%}
-.pane-spine:hover>span{color:var(--accent)}
-.slide-pane.stacked .pane-spine{display:flex}
+body.ws-on #breadcrumb{visibility:hidden}
 /* Plugins dialog */
 .plugins-dialog{border:1px solid var(--line);border-radius:14px;padding:0;width:min(460px,calc(100vw - 32px));background:var(--panel);color:var(--ink);box-shadow:var(--shadow)}
 .plugins-dialog::backdrop{background:rgba(20,16,40,.28)}
@@ -383,7 +398,7 @@ body .editor .md-line.list-line>.md-task-glyph.checked,body .sync-dialog button.
 <div id="headingMenu" class="dropdown"><button data-level="h1">H1 — Título principal</button><button data-level="h2">H2 — Título de seção</button><button data-level="h3">H3 — Subtítulo</button><button data-level="p">Parágrafo</button><button data-level="pre">Bloco de código</button></div>
 <div id="markMenu" class="dropdown" aria-label="Cor do destaque"><button data-hl="" title="Destaque padrão" style="--sw:var(--mark)"></button><button data-hl="🔴" title="Vermelho" style="--sw:rgba(239,68,68,.6)"></button><button data-hl="🟠" title="Laranja" style="--sw:rgba(249,138,36,.6)"></button><button data-hl="🟡" title="Amarelo" style="--sw:rgba(245,200,40,.7)"></button><button data-hl="🟢" title="Verde" style="--sw:rgba(52,184,96,.6)"></button><button data-hl="🔵" title="Azul" style="--sw:rgba(56,128,246,.6)"></button><button data-hl="🟣" title="Roxo" style="--sw:rgba(150,82,240,.6)"></button><button data-hl="none" title="Remover destaque" class="sw-none">✕</button></div>
 <div id="noteMenu" class="dropdown" role="menu" aria-label="Ações da nota"></div>
-<dialog id="pluginsDialog" class="plugins-dialog" aria-labelledby="pluginsTitle"><header><strong id="pluginsTitle">Plugins</strong><button id="pluginsClose" type="button" aria-label="Fechar">×</button></header><label class="plugin-row"><span class="ico" data-icon="columns"></span><span class="plugin-text"><strong>Slide tabs</strong><span>As notas que você abre por links, listas geradoras e no cabeçalho ficam lado a lado, à direita da atual. As anteriores deslizam e se empilham à esquerda. Só no computador.</span><em id="slideNote"></em></span><input type="checkbox" id="slideToggle" role="switch" aria-label="Slide tabs"/></label></dialog>
+<dialog id="pluginsDialog" class="plugins-dialog" aria-labelledby="pluginsTitle"><header><strong id="pluginsTitle">Plugins</strong><button id="pluginsClose" type="button" aria-label="Fechar">×</button></header><label class="plugin-row"><span class="ico" data-icon="columns"></span><span class="plugin-text"><strong>Abas e painéis</strong><span>Até 3 painéis lado a lado, cada um com suas abas e o histórico ← →. Clique abre na mesma aba, ⌘-clique em nova aba e Alt-clique no painel ao lado. Arraste a divisória para mudar as larguras. Só no computador.</span><em id="slideNote"></em></span><input type="checkbox" id="slideToggle" role="switch" aria-label="Abas e painéis"/></label></dialog>
 <div class="toast" id="toast" aria-live="polite"></div>
 <input type="file" id="importFile" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden/>
 <input type="file" id="imageFile" accept="image/*" hidden/>
@@ -496,18 +511,18 @@ function renameFile(n,raw){if(!n?.src)return;const old=title(n);const name=Strin
 $('paperTitle').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.currentTarget.blur()}else if(e.key==='Escape'){e.preventDefault();e.currentTarget.textContent=title(findNote());e.currentTarget.blur()}});
 $('paperTitle').addEventListener('blur',()=>renameFile(findNote(),$('paperTitle').textContent));
 $('paperTitle').addEventListener('paste',e=>{e.preventDefault();document.execCommand('insertText',false,(e.clipboardData?.getData('text/plain')||'').replace(/\s+/g,' '))});
-function renderChrome(){let n=findNote();$('paper').classList.toggle('hide',!n);$('noNote').classList.toggle('hide',!!n);$('formatbar').classList.toggle('hide',!n||n.deleted||readMode);ed.contentEditable=n&&!n.deleted&&!readMode?'true':'false';document.body.classList.toggle('reading',readMode);$('readButton').setAttribute('aria-pressed',String(readMode));$('readButton').title=readMode?'Voltar à edição (⌘E)':'Modo leitura (⌘E)';$('paperDate').textContent=n?longDate(n.createdAt):'';renderPaperTitle(n);renderPaperMeta(n);slideTitles();$('breadcrumb').innerHTML=escapeHtml(sectionTitle())+' <span style="opacity:.5">/</span> <strong>'+escapeHtml(title(n))+'</strong>';$('pinButton').style.color=n?.pinned?'var(--accent)':'';$('pinMenuText').textContent=n?.pinned?'Desafixar nota':'Fixar nota';$('archiveMenuText').textContent=n?.archived?'Desarquivar nota':'Arquivar nota';$('deleteMenuText').textContent=n?.deleted?'Excluir definitivamente':'Mover para lixeira';countWords()}
+function renderChrome(){let n=findNote();$('paper').classList.toggle('hide',!n);$('noNote').classList.toggle('hide',!!n);$('formatbar').classList.toggle('hide',!n||n.deleted||readMode);ed.contentEditable=n&&!n.deleted&&!readMode?'true':'false';document.body.classList.toggle('reading',readMode);$('readButton').setAttribute('aria-pressed',String(readMode));$('readButton').title=readMode?'Voltar à edição (⌘E)':'Modo leitura (⌘E)';$('paperDate').textContent=n?longDate(n.createdAt):'';renderPaperTitle(n);renderPaperMeta(n);wsRefresh();$('breadcrumb').innerHTML=escapeHtml(sectionTitle())+' <span style="opacity:.5">/</span> <strong>'+escapeHtml(title(n))+'</strong>';$('pinButton').style.color=n?.pinned?'var(--accent)':'';$('pinMenuText').textContent=n?.pinned?'Desafixar nota':'Fixar nota';$('archiveMenuText').textContent=n?.archived?'Desarquivar nota':'Arquivar nota';$('deleteMenuText').textContent=n?.deleted?'Excluir definitivamente':'Mover para lixeira';countWords()}
 function countWords(){let t=doc.replace(/(?:^|\n)\s{0,3}#{1,6}\s/g,'').replace(/\*\*|~~|==|\[.\]\s|`/g,'').trim(),words=t?t.split(/\s+/).length:0;$('wordCount').textContent=words+' '+(words===1?'palavra':'palavras');$('charCount').textContent=doc.length+' caracteres'}
 function flush(){clearTimeout(savedTimer);let n=findNote();if(n&&!n.deleted){n.md=doc;persist()}}
 function changed(){let n=findNote();if(!n||n.deleted)return;dropIdx();if(!$('findPanel').classList.contains('hide'))findAllInNote();n.md=doc;n.updatedAt=now();$('saveState').textContent='Salvando…';countWords();clearTimeout(savedTimer);savedTimer=setTimeout(()=>{persist();renderNav();renderList();renderChrome();$('saveState').textContent='Salvo'},360)}
-function choose(id){slideSnap();if(hasLoaded&&genPending.size)commitGen([...genPending.keys()],false);genPending.clear();if(hasLoaded)flush();activeId=id;doc=findNote()?.md||'';hasLoaded=true;history=[];redo=[];selectionState={anchor:0,focus:0};menuSelection=null;$('findPanel').classList.add('hide');ed.replaceChildren();renderEditor(0,0,false);renderList();renderChrome();$('paperScroll').scrollTop=0;wikiCandidate=null;$('wikiSuggest').classList.add('hide');if(!$('outlinePanel').classList.contains('hide'))renderOutline();app.classList.add('show-editor');$('nav').classList.remove('open');saveView();slideAfterChoose(id)}
+function choose(id){wsBeforeChoose();if(hasLoaded&&genPending.size)commitGen([...genPending.keys()],false);genPending.clear();if(hasLoaded)flush();activeId=id;doc=findNote()?.md||'';hasLoaded=true;history=[];redo=[];selectionState={anchor:0,focus:0};menuSelection=null;$('findPanel').classList.add('hide');ed.replaceChildren();renderEditor(0,0,false);renderList();renderChrome();$('paperScroll').scrollTop=0;wikiCandidate=null;$('wikiSuggest').classList.add('hide');if(!$('outlinePanel').classList.contains('hide'))renderOutline();app.classList.add('show-editor');$('nav').classList.remove('open');saveView();wsAfterChoose(id)}
 function saveView(){if(!hasLoaded)return;try{localStorage.setItem(key+'-view',JSON.stringify({id:activeId,section,scroll:Math.round($('paperScroll').scrollTop)}))}catch{}}
 // Files of a Mac folder (synced by the Mac helper): created here, but
 // renamed, archived and deleted only on the Mac.
 function newFile(fid){let fname=folderName(fid),name=(prompt('Nome do novo arquivo em '+fname+':')||'').trim().replace(/\.md$/i,'').replace(/[\/\\:]/g,'-').replace(/^\.+/,'').trim();if(!name)return;let path=name+'.md';if(notes.some(n=>n.src?.folder===fid&&n.src.path.toLowerCase()===path.toLowerCase())){toast('Já existe um arquivo com esse nome');return}let n={id:uid(),md:'',src:{folder:fid,name:fname,path},createdAt:now(),updatedAt:now(),archived:false,deleted:false,pinned:false};notes.unshift(n);query='';$('search').value='';persist();renderNav();choose(n.id);renderEditor(0,0,true);toast('Arquivo criado')}
 // Open a note from a link or a generator item: stay in the current section when it lists the note,
 // otherwise go to the note's own folder (a Mac file) or to all notes.
-function goToNote(note){if(slide?.strip)slide.openRight=true;if(!filtered().some(n=>n.id===note.id)){section=note.src?'folder:'+note.src.folder:'all';query='';$('search').value='';renderNav()}choose(note.id)}
+function goToNote(note){if(!filtered().some(n=>n.id===note.id)){section=note.src?'folder:'+note.src.folder:'all';query='';$('search').value='';renderNav()}choose(note.id)}
 function changeSection(s){flush();section=s;query='';$('search').value='';renderNav();let n=filtered()[0];choose(n?.id||null);if(innerWidth<611)app.classList.remove('show-editor')}
 // A clicked smart tag lists every note with it (folder files included); the open note stays open.
 function showTag(name){const s='tag:'+String(name).toLowerCase();if(!s.slice(4))return;flush();section=s;query='';$('search').value='';renderNav();renderList();saveView();if(innerWidth<611)app.classList.remove('show-editor')}
@@ -1374,46 +1389,68 @@ function noteMenuAction(id,op){const n=notes.find(o=>o.id===id);if(!n)return;
   if(id===activeId&&!filtered().some(x=>x.id===id)){const showing=app.classList.contains('show-editor');choose(filtered()[0]?.id||null);app.classList.toggle('show-editor',showing&&innerWidth>=611)}else{renderList();if(id===activeId)renderChrome()}return}
  if(id!==activeId)choose(id);
  if(op==='rename')action('rename');else if(op==='export')exportMd()}
-// ── Plugin: Slide tabs (desktop only) ──────────────────────────────────────
-// Notes open side by side; opening a link, generator item or parent from a pane
-// puts it to the right (dropping the panes after it), and panes that scroll off
-// stack at the left as vertical spines. Only the active pane holds the live
-// editor (#paperScroll); the others show a static copy of their note. Off by
-// default; on narrow screens nothing moves. Any failure turns it off again.
+// ── Plugin: Abas e painéis (desktop only), as in Theophilus ─────────────────
+// Up to 3 panes side by side, each with its own tabs; every tab keeps a ← → history.
+// Click opens in the same tab, ⌘/Ctrl-click in a new tab, Alt-click in the pane beside.
+// Only the active pane holds the live editor (#paperScroll); the others show a static
+// copy of their note. Off by default; inert on narrow screens; any failure turns it off.
 var slideSetting=(()=>{try{return localStorage.getItem(key+'-slide')==='on'}catch{return false}})();
-var slide={panes:[],active:0,openRight:false,snaps:new Map(),scrolls:new Map(),strip:null,home:null};
-const SLIDE_MIN=1000,SLIDE_SPINE=40;
-// Pure stack operations (state: {panes:[ids], active:index}).
-function stackOpen(st,id,right){if(!id)return st;const panes=st.panes.slice(),at=panes.indexOf(id);if(!panes.length)return{panes:[id],active:0};if(right){if(at>=0&&at<=st.active)return{panes,active:at};const keep=panes.slice(0,st.active+1);keep.push(id);return{panes:keep,active:keep.length-1}}if(at>=0)return{panes,active:at};panes[st.active]=id;return{panes,active:st.active}}
-function stackClose(st,i){if(i<0||i>=st.panes.length)return st;const panes=st.panes.slice();panes.splice(i,1);let active=st.active;if(i<active)active--;return{panes,active:Math.max(0,Math.min(active,panes.length-1))}}
-function stackPrune(st,alive){const cur=st.panes[st.active],panes=[];for(const id of st.panes)if(alive(id)&&!panes.includes(id))panes.push(id);let active=panes.indexOf(cur);if(active<0)active=Math.min(st.active,panes.length-1);return{panes,active:Math.max(0,active)}}
-// One width for every pane, so the last one fits beside the spines of the others (700px at most, 320px at least).
-function paneWidth(stripW,count){return Math.round(Math.max(Math.min(700,stripW-Math.max(0,count-1)*SLIDE_SPINE),Math.min(320,stripW)))}
-function slideFit(){const strip=slide?.strip;if(strip)strip.style.setProperty('--pane-w',paneWidth(strip.clientWidth,strip.children.length||1)+'px')}
-function slideFail(err){console.error('slide tabs:',err);slideSetting=false;try{localStorage.setItem(key+'-slide','off')}catch{}try{const sc=$('paperScroll');if(slide.home?.parentNode)slide.home.after(sc);slide.strip?.remove();slide.home?.remove()}catch{}slide.strip=slide.home=null;document.body.classList.remove('slide-tabs');toast('Slide tabs foi desligado por um erro.')}
-function slideApply(){try{const want=slideSetting&&innerWidth>=SLIDE_MIN;if(want&&!slide.strip){const sc=$('paperScroll');slide.home=document.createComment('paper-home');sc.before(slide.home);const strip=mk('div','slide-strip');slide.home.after(strip);strip.addEventListener('scroll',slideSpines,{passive:true});strip.addEventListener('click',slideClick);slide.strip=strip;document.body.classList.add('slide-tabs');slide.panes=activeId?[activeId]:[];slide.active=0;slideRender()}else if(!want&&slide.strip){const sc=$('paperScroll'),top=sc.scrollTop;slide.home.after(sc);sc.scrollTop=top;slide.strip.remove();slide.home.remove();slide.strip=slide.home=null;slide.snaps.clear();document.body.classList.remove('slide-tabs')}}catch(err){slideFail(err)}}
-// Before choose() swaps the editor: keep a static copy of the note leaving the active pane.
-function slideSnap(){if(!slide?.strip)return;try{const id=activeId,src=$('paper');if(!id||src.classList.contains('hide'))return;const c=src.cloneNode(true);c.removeAttribute('id');c.classList.add('pane-copy');c.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));c.querySelectorAll('[contenteditable]').forEach(e=>e.removeAttribute('contenteditable'));c.querySelectorAll('.md-active,.md-open').forEach(e=>e.classList.remove('md-active','md-open'));const a=src.querySelectorAll('canvas');c.querySelectorAll('canvas').forEach((cv,i)=>{try{cv.getContext('2d').drawImage(a[i],0,0)}catch{}});c.inert=true;slide.snaps.set(id,c);slide.scrolls.set(id,$('paperScroll').scrollTop)}catch(err){slideFail(err)}}
-function slideAfterChoose(id){if(!slide?.strip)return;try{const right=slide.openRight;slide.openRight=false;Object.assign(slide,stackOpen(slide,id,right));slideRender();if(id&&slide.scrolls.has(id))$('paperScroll').scrollTop=slide.scrolls.get(id)}catch(err){slideFail(err)}}
-function slideRender(){const strip=slide.strip;if(!strip)return;Object.assign(slide,stackPrune(slide,id=>notes.some(n=>n.id===id&&!n.deleted)));for(const m of [slide.snaps,slide.scrolls])for(const id of [...m.keys()])if(!slide.panes.includes(id))m.delete(id);
- const sc=$('paperScroll'),keepTop=sc.scrollTop,list=slide.panes.length?slide.panes:[null],frag=document.createDocumentFragment();
- list.forEach((id,i)=>{const n=notes.find(x=>x.id===id),act=i===slide.active||!id,pane=mk('section','slide-pane'+(act?' active':''));pane.style.setProperty('--i',i);pane.dataset.pane=String(i);
-  const head=mk('header','pane-head');head.appendChild(mk('span','pane-title',n?title(n):'Nenhuma nota'));if(id&&list.length>1){const x=mk('button','pane-close','×');x.type='button';x.dataset.paneClose=String(i);x.title='Fechar painel';x.setAttribute('aria-label','Fechar painel');head.appendChild(x)}pane.appendChild(head);
-  const spine=mk('div','pane-spine');spine.appendChild(mk('span','',n?title(n):''));spine.setAttribute('aria-hidden','true');pane.appendChild(spine);
-  const body=mk('div','pane-body');if(act)body.appendChild(sc);else{const box=mk('div','paper-scroll pane-scroll'),snap=slide.snaps.get(id);if(snap)box.appendChild(snap);else{const art=mk('article','paper pane-copy');art.appendChild(mk('h1','paper-title',title(n)));art.appendChild(mk('div','pane-plain',n.md));box.appendChild(art)}body.appendChild(box);requestAnimationFrame(()=>{box.scrollTop=slide.scrolls.get(id)||0})}pane.appendChild(body);frag.appendChild(pane)});
- strip.replaceChildren(frag);sc.scrollTop=keepTop;slideFit();
- // Keep the active pane in full view.
- const W=strip.firstElementChild?.offsetWidth||0,i=slide.active,L=i*W,max=L-i*SLIDE_SPINE,min=L+W-strip.clientWidth;if(W){const cur=strip.scrollLeft;if(cur>max)strip.scrollTo({left:max,behavior:'smooth'});else if(cur<min)strip.scrollTo({left:min,behavior:'smooth'})}slideSpines()}
-// A pane mostly covered by the next one shows only its spine, with the title set vertically.
-function slideSpines(){const strip=slide?.strip;if(!strip)return;const panes=[...strip.children],W=panes[0]?.offsetWidth||0;panes.forEach((p,i)=>p.classList.toggle('stacked',i<panes.length-1&&strip.scrollLeft>=(i+1)*W-(i+1)*SLIDE_SPINE-80))}
-function slideTitles(){if(!slide?.strip)return;slide.strip.querySelectorAll('.slide-pane').forEach(p=>{const n=notes.find(x=>x.id===slide.panes[+p.dataset.pane]);if(!n)return;const t=title(n);p.querySelector('.pane-title').textContent=t;p.querySelector('.pane-spine>span').textContent=t})}
-function slideClick(e){try{const x=e.target.closest('[data-pane-close]');if(x){e.stopPropagation();const i=+x.dataset.paneClose,wasActive=i===slide.active;Object.assign(slide,stackClose(slide,i));if(wasActive){const id=slide.panes[slide.active];if(id){choose(id);return}}slideRender();return}const p=e.target.closest('.slide-pane');if(!p)return;if(p.classList.contains('active')){if(e.target.closest('.pane-spine'))slideRender();return}const id=slide.panes[+p.dataset.pane];if(id&&id!==activeId)choose(id)}catch(err){slideFail(err)}}
-function setSlideTabs(on){slideSetting=!!on;try{localStorage.setItem(key+'-slide',on?'on':'off')}catch{}slideApply();if(on&&innerWidth<SLIDE_MIN)toast('Slide tabs funciona em telas mais largas.');else toast(on?'Slide tabs ligado':'Slide tabs desligado')}
-function openPlugins(){const d=$('pluginsDialog'),t=$('slideToggle');t.checked=slideSetting;const narrow=innerWidth<SLIDE_MIN;$('slideNote').textContent=narrow?'Disponível em telas mais largas (computador).':'';d.classList.toggle('narrow',narrow);icons();if(d.showModal)d.showModal();else d.setAttribute('open','')}
+var ws={st:null,el:null,home:null,busy:false,nextMode:null,snaps:new Map()};
+const WS_MIN=1000,WS_PANE=440,WS_MAX=3;
+const wsNote=l=>{const t=l?.tabs[l.cur];return t?t.hist[t.at]:null};
+const newTab=id=>({hist:[id],at:0,top:0});
+// Pure state operations: st={leaves:[{tabs:[{hist,at,top}],cur,w}],act}.
+function wsOpen(st,id,mode,canSplit){if(!id)return st;st=structuredClone(st);if(!st.leaves.length)return{leaves:[{tabs:[newTab(id)],cur:0,w:1}],act:0};let L=st.leaves[st.act];
+ if(mode==='beside'){if(st.leaves.length>1){st.act=st.act+1<st.leaves.length?st.act+1:st.act-1;L=st.leaves[st.act];mode='same'}else if(canSplit){st.leaves.splice(st.act+1,0,{tabs:[newTab(id)],cur:0,w:1});st.act++;return st}else mode='tab'}
+ if(mode==='tab'){L.tabs.splice(L.cur+1,0,newTab(id));L.cur++;return st}
+ const t=L.tabs[L.cur];if(t.hist[t.at]===id)return st;t.hist=t.hist.slice(0,t.at+1);t.hist.push(id);t.at++;t.top=0;return st}
+function wsClose(st,li,ti){st=structuredClone(st);const L=st.leaves[li];if(!L)return st;if(L.tabs.length===1){if(st.leaves.length===1)return st;st.leaves.splice(li,1);if(st.act>=li&&st.act>0)st.act--;return st}L.tabs.splice(ti,1);if(L.cur>ti||L.cur>=L.tabs.length)L.cur=Math.max(0,L.cur-1);return st}
+function wsPrune(st,alive){st=structuredClone(st);for(const L of st.leaves){for(const t of L.tabs){const cur=t.hist[t.at];t.hist=t.hist.filter(alive);const k=t.hist.indexOf(cur);t.at=k>=0?k:Math.max(0,Math.min(t.at,t.hist.length)-1)}const keep=L.tabs.filter(t=>t.hist.length);L.cur=Math.max(0,Math.min(L.cur-L.tabs.slice(0,L.cur).filter(t=>!t.hist.length).length,keep.length-1));L.tabs=keep}const act=st.leaves[st.act];st.leaves=st.leaves.filter(L=>L.tabs.length);st.act=Math.max(0,st.leaves.indexOf(act));return st}
+const openMode=e=>e.altKey?'beside':(e.metaKey||e.ctrlKey)?'tab':'same';
+const wsCanSplit=()=>!!ws.el&&ws.st.leaves.length<WS_MAX&&ws.el.clientWidth>=(ws.st.leaves.length+1)*WS_PANE;
+function wsSave(){try{localStorage.setItem(key+'-ws',JSON.stringify(ws.st))}catch{}}
+function wsFail(err){console.error('abas e painéis:',err);slideSetting=false;try{localStorage.setItem(key+'-slide','off')}catch{}try{const sc=$('paperScroll');if(ws.home?.parentNode)ws.home.after(sc);ws.el?.remove();ws.home?.remove()}catch{}ws.el=ws.home=null;ws.busy=false;document.body.classList.remove('ws-on');toast('Abas e painéis foi desligado por um erro.')}
+// Static copy of the note in the live editor, for the panes that show it while inactive.
+function wsSnap(){if(!ws.el||!activeId)return;try{const src=$('paper');if(src.classList.contains('hide'))return;const c=src.cloneNode(true);c.removeAttribute('id');c.classList.add('pane-copy');c.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));c.querySelectorAll('[contenteditable]').forEach(e=>e.removeAttribute('contenteditable'));c.querySelectorAll('.md-active,.md-open').forEach(e=>e.classList.remove('md-active','md-open'));const a=src.querySelectorAll('canvas');c.querySelectorAll('canvas').forEach((cv,i)=>{try{cv.getContext('2d').drawImage(a[i],0,0)}catch{}});c.inert=true;ws.snaps.set(activeId,c)}catch(err){wsFail(err)}}
+function wsBeforeChoose(){if(!ws?.el)return;wsSnap();const L=ws.st.leaves[ws.st.act],t=L?.tabs[L.cur];if(t&&wsNote(L)===activeId)t.top=$('paperScroll').scrollTop}
+// Any choose() from outside (note list, links, delete…) opens in the active pane by the click's mode.
+function wsAfterChoose(id){if(!ws?.el||ws.busy)return;try{const mode=ws.nextMode||'same';ws.nextMode=null;ws.st=wsOpen(ws.st,id,mode,wsCanSplit());wsRender()}catch(err){wsFail(err)}}
+// Make the live editor show the active pane's note, then draw the panes.
+function wsGo(){ws.st=wsPrune(ws.st,id=>notes.some(n=>n.id===id&&!n.deleted));const L=ws.st.leaves[ws.st.act],id=wsNote(L);ws.busy=true;try{if(id&&id!==activeId)choose(id)}finally{ws.busy=false}wsRender();const t=L?.tabs[L.cur];if(t)$('paperScroll').scrollTop=t.top||0}
+function wsRender(){const el=ws.el;if(!el)return;const sc=$('paperScroll'),keepTop=sc.scrollTop,frag=document.createDocumentFragment();
+ ws.st.leaves.forEach((L,li)=>{if(li){const g=mk('div','ws-gutter');g.dataset.gutter=String(li);frag.appendChild(g)}const act=li===ws.st.act,leaf=mk('section','ws-leaf'+(act?' active':''));leaf.dataset.leaf=String(li);leaf.style.flex=`${L.w||1} 1 0`;
+  const bar=mk('div','ws-tabs');L.tabs.forEach((t,ti)=>{const n=notes.find(x=>x.id===t.hist[t.at]),tab=mk('div','ws-tab'+(ti===L.cur?' active':''));tab.dataset.tab=`${li}:${ti}`;tab.title=n?title(n):'';tab.appendChild(mk('span','ws-tab-name',n?title(n):'—'));if(L.tabs.length>1||ws.st.leaves.length>1){const x=mk('button','ws-tab-close','×');x.type='button';x.dataset.close=`${li}:${ti}`;x.setAttribute('aria-label','Fechar aba');tab.appendChild(x)}bar.appendChild(tab)});const plus=mk('button','ws-add','+');plus.type='button';plus.dataset.add=String(li);plus.title='Nova aba com esta nota';bar.appendChild(plus);leaf.appendChild(bar);
+  const t=L.tabs[L.cur],n=notes.find(x=>x.id===wsNote(L)),head=mk('div','ws-bar');for(const [d,label,ok] of [[-1,'←',t.at>0],[1,'→',t.at<t.hist.length-1]]){const b=mk('button','ws-nav',label);b.type='button';b.dataset.nav=`${li}:${d}`;b.disabled=!ok;b.setAttribute('aria-label',d<0?'Voltar':'Avançar');head.appendChild(b)}const crumb=mk('div','ws-crumb');if(n?.src){crumb.appendChild(mk('span','ws-folder',n.src.name+' / '))}crumb.appendChild(mk('strong','',n?title(n):''));head.appendChild(crumb);leaf.appendChild(head);
+  const body=mk('div','ws-body');if(act)body.appendChild(sc);else{const box=mk('div','paper-scroll pane-scroll'),snap=n&&ws.snaps.get(n.id);if(snap)box.appendChild(snap);else if(n){const art=mk('article','paper pane-copy');art.appendChild(mk('h1','paper-title',title(n)));art.appendChild(mk('div','pane-plain',n.md));box.appendChild(art)}body.appendChild(box);requestAnimationFrame(()=>{box.scrollTop=t.top||0})}leaf.appendChild(body);frag.appendChild(leaf)});
+ el.replaceChildren(frag);sc.scrollTop=keepTop;wsSave()}
+// Keep titles current; a note open in another pane too gets a fresh copy there.
+function wsRefresh(){if(!ws?.el||ws.busy)return;ws.el.querySelectorAll('.ws-tab').forEach(tab=>{const [li,ti]=tab.dataset.tab.split(':').map(Number),t=ws.st.leaves[li]?.tabs[ti],n=t&&notes.find(x=>x.id===t.hist[t.at]);if(n){tab.firstChild.textContent=title(n);tab.title=title(n)}});const shown=ws.st.leaves.some((L,li)=>li!==ws.st.act&&wsNote(L)===activeId);if(shown){wsSnap();ws.st.leaves.forEach((L,li)=>{if(li===ws.st.act||wsNote(L)!==activeId)return;const box=ws.el.querySelector(`.ws-leaf[data-leaf="${li}"] .pane-scroll`),top=box?.scrollTop||0;if(box){box.replaceChildren(ws.snaps.get(activeId).cloneNode(true));box.scrollTop=top}})}}
+function wsClick(e){try{const chrome=e.target.closest('.ws-tabs,.ws-bar'),q=sel=>chrome&&e.target.closest(sel),pair=v=>v.split(':').map(Number);let b;
+ if(b=q('[data-close]')){const [li,ti]=pair(b.dataset.close);ws.st=wsClose(ws.st,li,ti);wsGo();return}
+ if(b=q('[data-add]')){const li=+b.dataset.add,id=wsNote(ws.st.leaves[li]);ws.st.act=li;ws.st=wsOpen(ws.st,id,'tab',false);wsGo();return}
+ if(b=q('[data-nav]')){const [li,d]=pair(b.dataset.nav),L=ws.st.leaves[li],t=L.tabs[L.cur];t.at=Math.max(0,Math.min(t.hist.length-1,t.at+d));t.top=0;ws.st.act=li;wsGo();return}
+ if(b=q('[data-tab]')){const [li,ti]=pair(b.dataset.tab);ws.st.act=li;ws.st.leaves[li].cur=ti;wsGo();return}
+ const leaf=e.target.closest('.ws-leaf');if(!leaf||leaf.classList.contains('active'))return;ws.st.act=+leaf.dataset.leaf;const x=e.clientX,y=e.clientY,inBody=!!e.target.closest('.ws-body');wsGo();
+ // The click that activates a pane also places the caret where it landed.
+ if(inBody)requestAnimationFrame(()=>{const r=document.caretRangeFromPoint?.(x,y);if(r&&ed.contains(r.startContainer)){ed.focus({preventScroll:true});const s=getSelection();s.removeAllRanges();s.addRange(r)}})}catch(err){wsFail(err)}}
+function wsAux(e){const b=e.button===1&&e.target.closest('[data-tab]');if(!b)return;e.preventDefault();const [li,ti]=b.dataset.tab.split(':').map(Number);ws.st=wsClose(ws.st,li,ti);wsGo()}
+// Drag a gutter to share the width of the two panes beside it.
+function wsDrag(e){const g=e.target.closest('.ws-gutter');if(!g)return;e.preventDefault();const li=+g.dataset.gutter,A=g.previousElementSibling,B=g.nextElementSibling,LA=ws.st.leaves[li-1],LB=ws.st.leaves[li],wa=A.offsetWidth,wb=B.offsetWidth,sum=(LA.w||1)+(LB.w||1),x0=e.clientX;g.setPointerCapture(e.pointerId);document.body.classList.add('ws-dragging');
+ const move=ev=>{const pa=Math.max(WS_PANE*.8,Math.min(wa+wb-WS_PANE*.8,wa+ev.clientX-x0));LA.w=sum*pa/(wa+wb);LB.w=sum-LA.w;A.style.flex=`${LA.w} 1 0`;B.style.flex=`${LB.w} 1 0`};
+ const up=()=>{g.removeEventListener('pointermove',move);g.removeEventListener('pointerup',up);document.body.classList.remove('ws-dragging');wsSave()};g.addEventListener('pointermove',move);g.addEventListener('pointerup',up)}
+function wsMount(){const sc=$('paperScroll');ws.home=document.createComment('paper-home');sc.before(ws.home);ws.el=mk('div','ws');ws.home.after(ws.el);ws.el.addEventListener('click',wsClick);ws.el.addEventListener('auxclick',wsAux);ws.el.addEventListener('pointerdown',wsDrag);document.body.classList.add('ws-on');
+ let st=null;try{st=JSON.parse(localStorage.getItem(key+'-ws'))}catch{}const ok=st&&Array.isArray(st.leaves)&&st.leaves.every(L=>Array.isArray(L.tabs)&&L.tabs.every(t=>Array.isArray(t.hist)));ws.st=wsPrune(ok?st:{leaves:[],act:0},id=>notes.some(n=>n.id===id&&!n.deleted));if(!ws.st.leaves.length)ws.st=wsOpen(ws.st,activeId,'same',false);
+ // Restored panes: show each inactive pane's note once, so it gets its static copy.
+ ws.busy=true;try{ws.st.leaves.forEach((L,li)=>{const id=wsNote(L);if(li!==ws.st.act&&id&&!ws.snaps.has(id)){choose(id)}})}finally{ws.busy=false}wsGo()}
+function slideApply(){try{const want=slideSetting&&innerWidth>=WS_MIN;if(want&&!ws.el)wsMount();else if(!want&&ws.el){const sc=$('paperScroll'),top=sc.scrollTop;ws.home.after(sc);sc.scrollTop=top;ws.el.remove();ws.home.remove();ws.el=ws.home=null;ws.snaps.clear();document.body.classList.remove('ws-on')}}catch(err){wsFail(err)}}
+function setSlideTabs(on){slideSetting=!!on;try{localStorage.setItem(key+'-slide',on?'on':'off')}catch{}slideApply();if(on&&innerWidth<WS_MIN)toast('Abas e painéis funciona em telas mais largas.');else toast(on?'Abas e painéis ligado':'Abas e painéis desligado')}
+function openPlugins(){const d=$('pluginsDialog'),t=$('slideToggle');t.checked=slideSetting;const narrow=innerWidth<WS_MIN;$('slideNote').textContent=narrow?'Disponível em telas mais largas (computador).':'';d.classList.toggle('narrow',narrow);icons();if(d.showModal)d.showModal();else d.setAttribute('open','')}
 $('slideToggle').addEventListener('change',e=>setSlideTabs(e.target.checked));
 $('pluginsClose').addEventListener('click',()=>$('pluginsDialog').close());
 $('pluginsDialog').addEventListener('click',e=>{if(e.target===e.currentTarget)e.currentTarget.close()});
-let slideResizeTimer=0;addEventListener('resize',()=>{clearTimeout(slideResizeTimer);slideResizeTimer=setTimeout(()=>{slideApply();slideFit();slideSpines()},150)});
+// The click's modifiers decide where the note it opens goes; cleared once the click is handled.
+document.addEventListener('click',e=>{if(!ws.el||e.target.closest('.ws-tabs,.ws-bar'))return;ws.nextMode=openMode(e);setTimeout(()=>{ws.nextMode=null},0)},true);
+let slideResizeTimer=0;addEventListener('resize',()=>{clearTimeout(slideResizeTimer);slideResizeTimer=setTimeout(slideApply,150)});
 requestAnimationFrame(slideApply);
 // Delete any note from the list, with the same rules as the menu, without opening it.
 function deleteFromList(id){const n=notes.find(x=>x.id===id);if(!n)return;if(n.src){toast('Arquivos de pasta só podem ser apagados no Mac.');return}if(id===activeId)flush();if(n.deleted){if(!confirm('Excluir esta nota definitivamente?'))return;notes=notes.filter(x=>x.id!==id);window.__notesBridge?.markPurged(id)}else{n.deleted=true;toast('Nota enviada à lixeira')}persist();renderNav();if(id===activeId){const showing=app.classList.contains('show-editor');const f=filtered();choose(f[0]?.id||null);app.classList.toggle('show-editor',showing&&innerWidth>=611)}else renderList()}
