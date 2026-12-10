@@ -6,21 +6,9 @@ import {
   onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   sendPasswordResetEmail, signOut,
 } from 'firebase/auth';
-import {
-  initializeFirestore, memoryLocalCache, collection, doc, onSnapshot,
-  runTransaction, serverTimestamp,
-} from 'firebase/firestore';
-import { createEngine, fromDoc } from './engine.js';
-
-// Public web config: access is controlled by the Firestore security rules.
-const firebaseConfig = {
-  apiKey: 'AIzaSyDuNsD48PSt-nnae60xTjkMLtgvVK0rXLk',
-  authDomain: 'notas-markdown-f37e6.firebaseapp.com',
-  projectId: 'notas-markdown-f37e6',
-  storageBucket: 'notas-markdown-f37e6.firebasestorage.app',
-  messagingSenderId: '938962794718',
-  appId: '1:938962794718:web:3fabb87dfe2f38e8b32a4f',
-};
+import { initializeFirestore, memoryLocalCache } from 'firebase/firestore';
+import { createEngine } from './engine.js';
+import { firebaseConfig, firestoreTransport } from './firestore.js';
 
 const bridge = window.__notesBridge;
 
@@ -30,38 +18,6 @@ function start() {
   const db = initializeFirestore(app, { localCache: memoryLocalCache() });
   const ui = createUi();
   let engine = null;
-
-  function firestoreTransport(uid) {
-    const notesCol = collection(db, 'users', uid, 'notes');
-    return {
-      subscribe(onDocs, onError) {
-        return onSnapshot(notesCol, { includeMetadataChanges: true }, snap => {
-          const docs = snap.docChanges()
-            .filter(c => c.type !== 'removed' && !c.doc.metadata.hasPendingWrites)
-            .map(c => {
-              const data = c.doc.data();
-              const rev = typeof data._rev === 'number' ? data._rev : undefined;
-              return data._purged ? { id: c.doc.id, rev, purged: true } : { id: c.doc.id, rev, purged: false, note: fromDoc(c.doc.id, data) };
-            });
-          onDocs(docs, { fromCache: snap.metadata.fromCache });
-        }, onError);
-      },
-      // Compare-and-set: write only if the server still holds the version we
-      // based this edit on (or already holds exactly this version). Every
-      // write bumps _rev so late, older snapshots can be told apart.
-      commit(id, expected, data, hash) {
-        const ref = doc(notesCol, id);
-        return runTransaction(db, async tx => {
-          const snap = await tx.get(ref);
-          const cur = snap.exists() ? snap.data() : null;
-          if (cur && cur._h !== undefined && cur._h !== expected && cur._h !== hash) return { ok: false };
-          const rev = ((cur && typeof cur._rev === 'number') ? cur._rev : 0) + 1;
-          tx.set(ref, { ...data, _h: hash, _rev: rev, _srv: serverTimestamp() });
-          return { ok: true, rev };
-        }, { maxAttempts: 3 });
-      },
-    };
-  }
 
   function localBaseStore(uid) {
     const key = 'live-md-sync-v1:' + uid;
@@ -87,7 +43,7 @@ function start() {
     }
     engine = createEngine({
       bridge,
-      transport: firestoreTransport(user.uid),
+      transport: firestoreTransport(db, user.uid),
       store,
       onStatus: s => ui.setStatus(s),
     });

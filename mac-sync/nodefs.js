@@ -1,0 +1,47 @@
+// The filesystem interface src/files.js expects, over node:fs.
+import fs from 'node:fs';
+import path from 'node:path';
+
+const skip = name => name.startsWith('.') || name === 'node_modules';
+
+export const nodeFs = {
+  realpath: p => fs.realpathSync.native(p),
+
+  list(root) {
+    const out = [];
+    (function walk(rel) {
+      for (const e of fs.readdirSync(rel ? path.join(root, rel) : root, { withFileTypes: true })) {
+        if (skip(e.name)) continue;
+        const r = rel ? rel + '/' + e.name : e.name;
+        if (e.isDirectory()) walk(r);
+        else if (e.isFile() && /\.md$/i.test(e.name)) out.push(r);
+      }
+    })('');
+    return out;
+  },
+
+  read(abs) {
+    try { return fs.readFileSync(abs, 'utf8'); }
+    catch (e) { if (e.code === 'ENOENT') return null; throw e; }
+  },
+
+  stat(abs) {
+    try { const s = fs.statSync(abs); return { mtimeMs: s.mtimeMs, birthtimeMs: s.birthtimeMs }; }
+    catch { return null; }
+  },
+
+  // Atomic replace: a temporary dot-file (never listed) renamed over the file.
+  write(abs, text) {
+    const dir = path.dirname(abs);
+    fs.mkdirSync(dir, { recursive: true });
+    const tmp = path.join(dir, '.' + path.basename(abs) + '.notas-tmp');
+    fs.writeFileSync(tmp, text);
+    fs.renameSync(tmp, abs);
+  },
+
+  create(abs, text) {
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    try { fs.writeFileSync(abs, text, { flag: 'wx' }); return true; }
+    catch (e) { if (e.code === 'EEXIST') return false; throw e; }
+  },
+};

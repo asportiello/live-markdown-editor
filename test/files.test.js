@@ -1,0 +1,249 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { PURGED, conflictPath } from '../src/engine.js';
+import { createFolderSync, safeRel } from '../src/files.js';
+import { makeWorld, makeDevice, stamp, seeds } from './world.js';
+
+// ---------- in-memory disk ----------
+
+const ROOT = '/Mac/Lore';
+
+function makeDisk(world, initial = {}) {
+  const files = new Map();
+  const dirs = new Set([ROOT]);
+  const links = new Map(); // symlinked folder -> its target
+  const disk = { files, dirs, links, fail: null, writes: 0 };
+  const err = code => Object.assign(new Error(code), { code });
+  const real = p => { for (const [from, to] of links) if (p === from || p.startsWith(from + '/')) return to + p.slice(from.length); return p; };
+  const isDir = p => dirs.has(p) || [...files.keys()].some(f => f.startsWith(p + '/'));
+  const put = (abs, text) => { const f = files.get(abs); files.set(abs, { text, birthtimeMs: f ? f.birthtimeMs : world.now() + 1, mtimeMs: world.now() + 1 }); };
+  disk.fs = {
+    realpath(p) { const r = real(p); if (files.has(r) || isDir(r)) return r; throw err('ENOENT'); },
+    list(root) {
+      if (disk.fail) throw err(disk.fail);
+      if (!isDir(root)) throw err('ENOENT');
+      return [...files.keys()].filter(f => f.startsWith(root + '/')).map(f => f.slice(root.length + 1))
+        .filter(r => /\.md$/i.test(r) && !r.split('/').some(s => s.startsWith('.') || s === 'node_modules'));
+    },
+    read(abs) { if (disk.fail) throw err(disk.fail); const f = files.get(real(abs)); return f ? f.text : null; },
+    stat(abs) { const f = files.get(real(abs)); return f ? { mtimeMs: f.mtimeMs, birthtimeMs: f.birthtimeMs } : null; },
+    write(abs, text) { disk.writes++; put(real(abs), text); },
+    create(abs, text) { const r = real(abs); if (files.has(r)) return false; disk.writes++; put(r, text); return true; },
+  };
+  // What the user does on the Mac (another editor, Finder).
+  disk.edit = (rel, text) => put(ROOT + '/' + rel, text);
+  disk.remove = rel => files.delete(ROOT + '/' + rel);
+  disk.text = rel => files.get(ROOT + '/' + rel)?.text;
+  disk.paths = () => [...files.keys()].sort();
+  for (const [rel, text] of Object.entries(initial)) put(ROOT + '/' + rel, text);
+  return disk;
+}
+
+const FOLDERS = [{ id: 'lore', name: 'Lore', path: ROOT }];
+let macIds = 0;
+
+// The helper on the Mac: folder sync as the bridge, only its folder's documents.
+function makeMac(world, disk, saved = {}) {
+  let sync;
+  const mac = makeDevice(world, 'Mac', [], {
+    bridge: dev => {
+      sync = createFolderSync({
+        folders: FOLDERS, fs: disk.fs, state: saved.files || {},
+        persist: s => { mac.files = s; },
+        now: stamp, clock: world.now, newId: () => 'mac-' + (++macIds),
+      });
+      dev.sync = sync;
+      return sync.bridge;
+    },
+    accepts: d => sync.accepts(d),
+    engine: { keepTombstoned: true },
+  });
+  if (saved.store) mac.store = saved.store;
+  mac.files = saved.files || {};
+  mac.scan = opts => { if (mac.sync.scan(opts) && mac.engine) mac.engine.schedule(); };
+  mac.boot = () => { mac.scan({ startup: true }); mac.start(); };
+  mac.saved = () => ({ files: mac.files, store: mac.store });
+  return mac;
+}
+
+const fileNotes = dev => dev.notes.filter(n => n.src);
+const byPath = (dev, path) => fileNotes(dev).find(n => n.src.path === path);
+function phoneCreateFile(phone, id, path, md) {
+  phone.notes.unshift({ id, md, src: { folder: 'lore', name: 'Lore', path }, pinned: false, archived: false, deleted: false, createdAt: stamp(), updatedAt: stamp() });
+  phone.engine.schedule();
+}
+function assertFilesMatch(w, mac, phone) {
+  const fromDisk = Object.fromEntries([...mac.sync.notes.values()].map(n => [n.src.path, n.md]));
+  const onPhone = Object.fromEntries(fileNotes(phone).map(n => [n.src.path, n.md]));
+  assert.deepEqual(onPhone, fromDisk, 'phone and Mac disagree');
+  for (const [path, md] of Object.entries(fromDisk)) assert.equal(w.diskRef.text(path), md, `file ${path} differs`);
+}
+
+async function setup(initial = { 'Mundos.md': '# Mundos\nTerra', 'sub/Heróis.md': 'Aladim' }) {
+  const w = makeWorld();
+  const disk = makeDisk(w, initial);
+  w.diskRef = disk;
+  const mac = makeMac(w, disk);
+  const phone = makeDevice(w, 'Phone', seeds());
+  mac.boot(); phone.start();
+  await w.settle();
+  return { w, disk, mac, phone };
+}
+
+// ---------- scenarios ----------
+
+test('folder files reach the phone and edits flow both ways; personal notes never become files', async () => {
+  const { w, disk, mac, phone } = await setup({
+    'Mundos.md': '# Mundos\nTerra', 'sub/Heróis.md': 'Aladim',
+    '.obsidian/workspace.md': 'interno', 'notas.txt': 'não é markdown',
+  });
+  assert.deepEqual(fileNotes(phone).map(n => n.src.path).sort(), ['Mundos.md', 'sub/Heróis.md']);
+  assert.equal(phone.notes.length, 4, 'two demo notes + two files');
+  assert.equal(mac.sync.notes.size, 2, 'the Mac holds only its folder');
+
+  phone.edit(byPath(phone, 'Mundos.md').id, '# Mundos\nTerra e mar');
+  await w.settle();
+  assert.equal(disk.text('Mundos.md'), '# Mundos\nTerra e mar');
+
+  disk.edit('sub/Heróis.md', 'Aladim e a lâmpada');
+  mac.scan();
+  await w.settle();
+  assert.equal(byPath(phone, 'sub/Heróis.md').md, 'Aladim e a lâmpada');
+
+  assert.equal(disk.paths().length, 4, 'no extra files');
+  const commits = w.commits, writes = disk.writes;
+  mac.scan(); await w.settle(); mac.scan(); await w.settle();
+  assert.equal(w.commits, commits, 'quiet once in sync');
+  assert.equal(disk.writes, writes, 'no rewrites of unchanged files');
+  assertFilesMatch(w, mac, phone);
+});
+
+test('a file created on the phone is written into the folder, never over an existing file', async () => {
+  const { w, disk, mac, phone } = await setup();
+  phoneCreateFile(phone, 'p1', 'Novo.md', 'criado no iPhone');
+  phoneCreateFile(phone, 'p2', 'Mundos.md', 'outro Mundos');
+  await w.settle();
+  assert.equal(disk.text('Novo.md'), 'criado no iPhone');
+  assert.equal(disk.text('Mundos.md'), '# Mundos\nTerra', 'existing file untouched');
+  assert.equal(disk.text('Mundos 2.md'), 'outro Mundos');
+  assert.equal(phone.notes.find(n => n.id === 'p2').src.path, 'Mundos 2.md', 'the phone learns the new name');
+  assertFilesMatch(w, mac, phone);
+});
+
+test('unsafe paths from the server are never written', async () => {
+  const { w, disk, phone } = await setup();
+  disk.links.set(ROOT + '/atalho', '/Outro'); disk.dirs.add('/Outro');
+  const before = disk.paths();
+  phoneCreateFile(phone, 'x1', '../fora.md', 'a');
+  phoneCreateFile(phone, 'x2', '.obsidian/x.md', 'b');
+  phoneCreateFile(phone, 'x3', 'script.sh', 'c');
+  phoneCreateFile(phone, 'x4', 'atalho/escape.md', 'd');
+  phoneCreateFile(phone, 'x5', '/etc/abs.md', 'e');
+  await w.settle();
+  assert.deepEqual(disk.paths(), before);
+  assert.ok(![...disk.files.keys()].some(p => p.startsWith('/Outro')));
+});
+
+test('a file deleted on the Mac disappears from the phone after the grace period', async () => {
+  const { w, disk, mac, phone } = await setup();
+  disk.remove('Mundos.md');
+  mac.scan(); await w.settle();
+  assert.ok(byPath(phone, 'Mundos.md'), 'not yet: an editor may be replacing the file');
+  await w.advance(4000);
+  mac.scan(); await w.settle();
+  assert.equal(byPath(phone, 'Mundos.md'), undefined);
+  assert.ok([...w.server.values()].some(v => v._purged));
+  assertFilesMatch(w, mac, phone);
+});
+
+test('an unreadable, empty or missing folder deletes nothing', async () => {
+  const { w, disk, mac, phone } = await setup();
+  const scanLater = async () => { mac.scan(); await w.advance(4000); mac.scan(); await w.settle(); };
+
+  disk.fail = 'EPERM';
+  await scanLater();
+  disk.fail = null;
+  const saved = new Map(disk.files);
+  disk.files.clear();               // folder suddenly empty
+  await scanLater();
+  disk.dirs.clear();                // folder gone (unmounted, moved)
+  await scanLater();
+  assert.equal(fileNotes(phone).length, 2);
+  assert.ok(![...w.server.values()].some(v => v._purged));
+
+  disk.dirs.add(ROOT); for (const [k, v] of saved) disk.files.set(k, v);
+  await scanLater();
+  assertFilesMatch(w, mac, phone);
+});
+
+test('a file deleted while the helper was stopped is deleted at startup, not restored', async () => {
+  const { w, disk, mac, phone } = await setup();
+  mac.engine.stop();
+  disk.remove('Mundos.md');
+  const mac2 = makeMac(w, disk, mac.saved());
+  mac2.boot();
+  await w.settle();
+  assert.equal(disk.text('Mundos.md'), undefined, 'not recreated');
+  assert.equal(byPath(phone, 'Mundos.md'), undefined);
+  assertFilesMatch(w, mac2, phone);
+});
+
+test('a restarted helper does not re-push or duplicate', async () => {
+  const { w, disk, mac, phone } = await setup();
+  mac.engine.stop();
+  const commits = w.commits, writes = disk.writes;
+  const mac2 = makeMac(w, disk, mac.saved());
+  mac2.boot();
+  await w.settle();
+  assert.equal(w.commits, commits);
+  assert.equal(disk.writes, writes);
+  assert.equal(mac2.sync.notes.size, 2);
+  assertFilesMatch(w, mac2, phone);
+});
+
+test('a phone edit arriving before the Mac noticed its own edit keeps both versions', async () => {
+  const { w, disk, mac, phone } = await setup();
+  disk.edit('Mundos.md', '# Mundos\nversão do Mac');    // not scanned yet
+  phone.edit(byPath(phone, 'Mundos.md').id, '# Mundos\nversão do iPhone');
+  await w.settle();
+  assert.equal(disk.text('Mundos.md'), '# Mundos\nversão do Mac', 'the file is not overwritten');
+  assert.equal(disk.text('Mundos (conflito).md'), '# Mundos\nversão do iPhone');
+  mac.scan(); await w.settle();
+  assertFilesMatch(w, mac, phone);
+});
+
+test('offline edits on both sides: the older one becomes a "(conflito)" file with its text intact', async () => {
+  const { w, disk, mac, phone } = await setup();
+  mac.goOffline();
+  phone.edit(byPath(phone, 'Mundos.md').id, '# Mundos\nfeito no iPhone');
+  await w.settle();
+  disk.edit('Mundos.md', '# Mundos\nfeito no Mac');      // newer
+  mac.scan();
+  await w.settle();
+  mac.goOnline();
+  await w.settle();
+  assert.equal(disk.text('Mundos.md'), '# Mundos\nfeito no Mac');
+  assert.equal(disk.text('Mundos (conflito).md'), '# Mundos\nfeito no iPhone');
+  assertFilesMatch(w, mac, phone);
+});
+
+test('a tombstone from another device never deletes a file', async () => {
+  const { w, disk, mac, phone } = await setup();
+  const id = byPath(phone, 'Mundos.md').id;
+  const cur = w.server.get(id);
+  w.server.set(id, { _purged: true, _h: PURGED, _rev: cur._rev + 1 });
+  w.broadcast(id);
+  await w.settle();
+  assert.equal(disk.text('Mundos.md'), '# Mundos\nTerra');
+  assert.ok(!w.server.get(id)._purged, 'the Mac puts the file back on the server');
+  assert.equal(byPath(phone, 'Mundos.md').md, '# Mundos\nTerra');
+  assertFilesMatch(w, mac, phone);
+});
+
+test('paths', () => {
+  assert.equal(conflictPath('a/Nome.md'), 'a/Nome (conflito).md');
+  assert.equal(conflictPath('Nome'), 'Nome (conflito).md');
+  assert.equal(safeRel('Heróis.md'), 'Heróis.md');
+  assert.equal(safeRel('Heróis.md'.normalize('NFD')), 'Heróis.md'.normalize('NFC'));
+  for (const bad of ['../x.md', '/abs.md', 'a//b.md', '.hidden.md', 'a/.git/x.md', 'x.txt', 'node_modules/a.md', 'a\\b.md', '']) assert.equal(safeRel(bad), null, bad);
+});

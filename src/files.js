@@ -1,0 +1,261 @@
+// Folder sync for the Mac helper: the .md files of the configured folders
+// become notes (with `src: {folder, name, path}`), and remote versions of
+// those notes are written back to the files. It plugs into the same engine as
+// the web app, as its bridge. Pure logic over a small synchronous filesystem
+// interface, so the tests can run it against an in-memory disk.
+//
+// Rules that protect the files:
+// - Nothing that comes from the server deletes or renames a file. Remote
+//   tombstones are refused by the engine (keepTombstoned) and removals are
+//   ignored here.
+// - A tracked file that is missing becomes a deletion only if its folder was
+//   listed successfully, the folder is not suddenly empty, and the file is
+//   still missing after a grace period. Any listing error deletes nothing.
+// - Local edits are detected by comparing the file's text with the text last
+//   read from or written to it, never by modification time.
+// - A remote version is written only if the file still holds that last known
+//   text. Otherwise the file is kept and the remote text becomes a
+//   "(conflito)" file next to it.
+// - Paths from the server are checked: .md only, no dot segments, and the
+//   file must resolve inside the folder.
+//
+// fs interface (all synchronous, paths with "/"):
+//   realpath(p) -> string (throws if missing)
+//   list(root) -> relative paths of .md files (skips dot entries, node_modules)
+//   read(abs) -> string | null when missing
+//   stat(abs) -> { mtimeMs, birthtimeMs } | null
+//   write(abs, text)   atomic replace, creates parent folders
+//   create(abs, text) -> boolean   exclusive create (false if it exists)
+
+import { conflictPath, hashString } from './engine.js';
+
+const NFC = s => String(s).normalize('NFC');
+const iso = ms => new Date(Number.isFinite(ms) && ms > 0 ? ms : Date.now()).toISOString();
+
+export function fileNoteId(folderId, rel) {
+  return 'f' + hashString(folderId + '\0' + NFC(rel));
+}
+
+// A relative path from the server, made safe, or null.
+export function safeRel(rel) {
+  if (typeof rel !== 'string') return null;
+  rel = NFC(rel);
+  if (!/\.md$/i.test(rel) || rel.length > 400) return null;
+  const parts = rel.split('/');
+  if (parts.some(p => !p || p.startsWith('.') || p === 'node_modules' || /[\\\0:]/.test(p))) return null;
+  return rel;
+}
+
+export function createFolderSync({
+  folders, fs,
+  state = {},
+  persist = () => {},
+  now = () => new Date().toISOString(),
+  clock = () => Date.now(),
+  newId = () => 'f' + Math.random().toString(36).slice(2, 12),
+  log = () => {},
+  missingGrace = 3000,
+}) {
+  const byId = new Map(folders.map(f => [f.id, f]));
+  const notes = new Map(Object.entries(state.notes || {}));
+  const disk = new Map(Object.entries(state.disk || {}));     // id -> text last read from / written to its file
+  const purged = new Set(state.purged || []);                  // deleted on the Mac, tombstone not acked yet
+  const known = new Set(state.known || []);                    // ids that belong to these folders
+  const pending = new Set(state.pending || []);                // remote versions not written yet
+  const missing = new Map();                                   // id -> clock when first seen missing
+
+  const save = () => persist({
+    notes: Object.fromEntries(notes), disk: Object.fromEntries(disk),
+    purged: [...purged], known: [...known], pending: [...pending],
+  });
+
+  function rootOf(folder) {
+    try { return fs.realpath(folder.path); } catch { return null; }
+  }
+
+  // The file must resolve inside the root, also through symlinked folders.
+  function inside(root, abs) {
+    const ok = p => p === root || p.startsWith(root + '/');
+    try { return ok(fs.realpath(abs)); } catch {}
+    let p = abs.slice(0, abs.lastIndexOf('/'));
+    while (p.length >= root.length) {
+      try { return ok(fs.realpath(p)); } catch { p = p.slice(0, p.lastIndexOf('/')); }
+    }
+    return false;
+  }
+
+  const trackedPaths = folderId => new Map(
+    [...notes.values()].filter(n => n.src.folder === folderId).map(n => [n.src.path, n.id]));
+
+  // Put a note's text in its file. A note that has no file yet gets a free
+  // name (exclusive create, "Nome 2.md"...). Returns false if it must wait.
+  function place(note) {
+    const folder = byId.get(note.src.folder);
+    const root = folder && rootOf(folder);
+    if (!root) return false;
+    try {
+      if (disk.has(note.id)) {
+        const abs = root + '/' + note.src.path;
+        if (!inside(root, abs)) { log(`caminho fora da pasta recusado: ${note.src.path}`); return false; }
+        fs.write(abs, note.md);
+        disk.set(note.id, note.md);
+        return true;
+      }
+      const taken = trackedPaths(folder.id);
+      const base = note.src.path.replace(/\.md$/i, '');
+      for (let i = 1; i <= 50; i++) {
+        const rel = i === 1 ? note.src.path : `${base} ${i}.md`;
+        if (taken.has(rel) && taken.get(rel) !== note.id) continue;
+        const abs = root + '/' + rel;
+        if (!inside(root, abs)) { log(`caminho fora da pasta recusado: ${rel}`); return false; }
+        if (!fs.create(abs, note.md)) {
+          if (fs.read(abs) !== note.md) continue;       // someone else's file: next name
+        }
+        if (rel !== note.src.path) notes.set(note.id, { ...note, src: { ...note.src, path: rel } });
+        disk.set(note.id, note.md);
+        log(`criado: ${rel}`);
+        return true;
+      }
+      log(`sem nome livre para ${note.src.path}`);
+      return false;
+    } catch (e) {
+      log(`falha ao gravar ${note.src.path}: ${e.code || e.message}`);
+      return false;
+    }
+  }
+
+  function flushPending() {
+    for (const id of [...pending]) {
+      const note = notes.get(id);
+      if (!note) { pending.delete(id); continue; }
+      if (place(note)) pending.delete(id);
+    }
+  }
+
+  // Read the folders. Returns true when a note changed (the engine should push).
+  // startup: files deleted while the helper was stopped are deletions right
+  // away (otherwise the first server snapshot would restore them).
+  function scan({ startup = false } = {}) {
+    let changed = false;
+    flushPending();
+    for (const folder of folders) {
+      try {
+        if (scanFolder(folder, startup)) changed = true;
+      } catch (e) {
+        log(`erro ao ler ${folder.path}, nada será apagado (${e.code || e.message})`);
+      }
+    }
+    save();
+    return changed;
+  }
+
+  function scanFolder(folder, startup) {
+    let changed = false;
+    const t = clock();
+    const root = rootOf(folder);
+    if (!root) { log(`pasta não encontrada, nada será apagado: ${folder.path}`); return false; }
+    const rels = fs.list(root);
+    {
+      const tracked = [...notes.values()].filter(n => n.src.folder === folder.id);
+      if (!rels.length && tracked.length) {
+        log(`pasta vazia, nada será apagado: ${folder.path}`);
+        return false;
+      }
+      const byPath = trackedPaths(folder.id);
+      const seen = new Set();
+      for (const raw of rels) {
+        const rel = safeRel(raw);
+        if (!rel) continue;
+        const abs = root + '/' + raw;
+        let id = byPath.get(rel);
+        if (id) seen.add(id);
+        if (id && pending.has(id)) continue;
+        const text = fs.read(abs);
+        if (text === null) continue;
+        if (!id) {
+          id = fileNoteId(folder.id, rel);
+          if (notes.has(id)) id = newId();
+          const st = fs.stat(abs) || {};
+          notes.set(id, {
+            id, md: text, src: { folder: folder.id, name: folder.name, path: rel },
+            pinned: false, archived: false, deleted: false,
+            createdAt: iso(st.birthtimeMs), updatedAt: iso(st.mtimeMs),
+          });
+          disk.set(id, text); known.add(id); purged.delete(id); seen.add(id);
+          changed = true;
+          continue;
+        }
+        if (text !== disk.get(id)) {
+          notes.set(id, { ...notes.get(id), md: text, updatedAt: now() });
+          disk.set(id, text);
+          changed = true;
+        }
+      }
+      for (const n of tracked) {
+        if (seen.has(n.id) || pending.has(n.id)) { missing.delete(n.id); continue; }
+        if (!missing.has(n.id)) missing.set(n.id, t);
+        if (!startup && t - missing.get(n.id) < missingGrace) continue;
+        if (fs.read(root + '/' + n.src.path) !== null) { missing.delete(n.id); continue; }
+        notes.delete(n.id); disk.delete(n.id); missing.delete(n.id);
+        purged.add(n.id);
+        changed = true;
+        log(`apagado no Mac: ${n.src.path}`);
+      }
+    }
+    return changed;
+  }
+
+  function apply({ upserts = [], removals = [] }) {
+    for (const id of removals) log(`exclusão remota ignorada: ${notes.get(id)?.src.path || id}`);
+    for (const u of upserts) {
+      const folder = u.src && byId.get(u.src.folder);
+      if (!folder) { log(`nota sem pasta ignorada: ${u.id}`); continue; }
+      known.add(u.id);
+      missing.delete(u.id);
+      const cur = notes.get(u.id);
+      if (cur) {
+        // Paths never move remotely: the file stays where it is.
+        const next = { ...u, src: { ...u.src, path: cur.src.path } };
+        const root = rootOf(folder);
+        const onDisk = root && disk.has(u.id) ? fs.read(root + '/' + cur.src.path) : null;
+        if (onDisk !== null && onDisk !== disk.get(u.id)) {
+          // Edited here and not scanned yet: the file stays, the remote text
+          // gets its own "(conflito)" file.
+          notes.set(u.id, { ...cur, md: onDisk, updatedAt: now() });
+          disk.set(u.id, onDisk);
+          const copy = { ...next, id: newId(), src: { ...next.src, path: conflictPath(cur.src.path) }, updatedAt: now() };
+          notes.set(copy.id, copy); known.add(copy.id);
+          if (!place(copy)) pending.add(copy.id);
+          log(`conflito: ${cur.src.path}`);
+          continue;
+        }
+        notes.set(u.id, next);
+        if (place(next)) pending.delete(u.id); else pending.add(u.id);
+        continue;
+      }
+      const rel = safeRel(u.src.path);
+      if (!rel) { log(`caminho recusado: ${JSON.stringify(u.src.path)}`); continue; }
+      const note = { ...u, src: { ...u.src, path: rel } };
+      notes.set(u.id, note);
+      if (!place(note)) pending.add(u.id);
+    }
+    save();
+  }
+
+  const bridge = {
+    getNotes: () => [...notes.values()],
+    apply,
+    newId,
+    seedMd: {},
+    getPurged: () => [...purged],
+    clearPurged: id => { if (purged.delete(id)) save(); },
+  };
+
+  // Which server documents this helper handles: its folders' notes, and
+  // tombstones of notes it knows.
+  const accepts = doc => doc.purged
+    ? known.has(doc.id)
+    : !!(doc.note && doc.note.src && byId.has(doc.note.src.folder));
+
+  return { bridge, scan, accepts, hasMissing: () => missing.size > 0, notes };
+}

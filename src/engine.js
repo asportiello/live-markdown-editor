@@ -42,6 +42,7 @@ function cyrb53(str) {
 }
 
 export const hashNote = note => cyrb53(canonical(note));
+export const hashString = cyrb53;
 
 // Remote document data -> note object (drops _meta fields, restores id).
 export function fromDoc(id, data) {
@@ -56,6 +57,13 @@ export function toDoc(note) {
   const d = {};
   for (const k of Object.keys(note)) if (!isMeta(k) && note[k] !== undefined) d[k] = note[k];
   return d;
+}
+
+// "Pasta/Nome.md" -> "Pasta/Nome (conflito).md" (file notes keep their text
+// and get a file of their own instead).
+export function conflictPath(path) {
+  const m = String(path).match(/^(.*?)(\.md)?$/i);
+  return m[1] + ' (conflito)' + (m[2] || '.md');
 }
 
 export function markConflict(md) {
@@ -75,11 +83,14 @@ export function markConflict(md) {
 //   remove   delete the local note (remote tombstone)
 //   keep     local version wins; it will be pushed
 //   conflict both changed: main stays under the id, copy is a new note
-export function resolve({ local, base, remote, purgedHere = false, seedMd = {}, newId, now }) {
+// keepTombstoned: never delete a local note because of a remote tombstone
+// (the Mac folder helper: files are deleted only on the Mac itself).
+export function resolve({ local, base, remote, purgedHere = false, seedMd = {}, newId, now, keepTombstoned = false }) {
   const hl = local ? hashNote(local) : undefined;
 
   if (remote.purged) {
     if (!local) return { kind: 'noop', base: undefined };
+    if (keepTombstoned) return { kind: 'keep', base: PURGED };
     // Untouched here (or never synced, e.g. a demo note): the deletion wins.
     if (base === undefined || hl === base) return { kind: 'remove', base: undefined };
     // Edited here after another device deleted it: keep the edit.
@@ -122,6 +133,7 @@ function conflict(local, rn, hr, newId, now) {
   const main = remoteWins ? rn : local;
   const loser = remoteWins ? local : rn;
   const copy = { ...loser, id: newId(), md: markConflict(loser.md), updatedAt: now() };
+  if (loser.src) copy.src = { ...loser.src, path: conflictPath(loser.src.path) }, copy.md = loser.md;
   delete copy.generatedFrom;
   // base = remote hash: if the local version is main it now counts as changed
   // and gets pushed over the remote one.
@@ -140,6 +152,7 @@ export function createEngine({
   now = () => new Date().toISOString(),
   clock = () => Date.now(),
   delay = 2000,
+  keepTombstoned = false,
   setTimer = (fn, ms) => setTimeout(fn, ms),
   clearTimer = t => clearTimeout(t),
 }) {
@@ -193,7 +206,7 @@ export function createEngine({
       const local = byId.get(d.id);
       const r = resolve({
         local, base: base[d.id], remote: d, purgedHere: purged.has(d.id),
-        seedMd: bridge.seedMd || {}, newId: bridge.newId, now,
+        seedMd: bridge.seedMd || {}, newId: bridge.newId, now, keepTombstoned,
       });
       if (r.kind === 'take') { upserts.push(r.note); if (purged.has(d.id)) clearPurged(d.id); }
       else if (r.kind === 'remove') removals.push(d.id);
