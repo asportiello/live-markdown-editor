@@ -576,8 +576,14 @@ function doEnter(soft=false){
      if(info.type==='ordered')prefix=prefix.replace(/\d+(?=[.)])/,m=>String(+m+1));
    }
  }
+ // A new numbered item pushes the next ones of the same list (5. 5. -> 5. 6.), in the same undo step.
+ if(!soft&&info.type==='ordered'&&prefix&&getLineAt(b).i===line.i){const fix=orderedFollowups(line.i,+prefix.match(/\d+/)[0]);if(fix.length){let tail='',pos=b;for(const f of fix){tail+=doc.slice(pos,f.start)+f.text;pos=f.start+f.len}replaceRange(a,pos,'\n'+prefix+tail,a+1+prefix.length,'enter');return}}
  replaceRange(a,b,'\n'+prefix,a+1+prefix.length,'enter');
 }
+// Number fixes for the ordered items after line `from` once an item numbered `n` follows it: siblings at the same
+// indent (blank lines and deeper lines in between belong to the list) that would repeat or go back get n+1, n+2...
+// It stops at the first item already in sequence, at a shallower line or at another kind of list.
+function orderedFollowups(from,n){const out=[],ind=lineData[from].info.indent;let expected=n+1;for(let i=from+1;i<lineData.length;i++){const l=lineData[i];if(!l.raw.trim())continue;if(indentCols(l.raw.match(/^[ \t]*/)[0])>ind)continue;if(l.info.type!=='ordered'||l.info.indent!==ind)break;const m=l.raw.match(/^([ \t]*)(\d+)/),num=+m[2];if(num>=expected)break;out.push({start:l.start+m[1].length,len:m[2].length,text:String(expected)});expected++}return out}
 // A child may be only one level deeper than the preceding list item.
 // Count a tab as one Markdown list level (two spaces) for imported documents.
 function listDepth(raw){
