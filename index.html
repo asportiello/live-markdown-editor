@@ -122,6 +122,11 @@ body{--stg-purple:#7c4ddb;--stg-blue:#2f6fe0;--stg-green:#26a356;--stg-orange:#e
 body.dark{--stg-purple:#a98bff;--stg-blue:#79a8ff;--stg-green:#5fd08a;--stg-orange:#ffab5e;--stg-red:#ff7d7d;--stg-yellow:#f0cd55;--stg-teal:#4fd6c4;--stg-pink:#ff85c0}
 .editor .md-line.list-line>.md-gen-glyph.has-tags:before{border-color:transparent;background:linear-gradient(var(--bg),var(--bg)) padding-box,var(--gen-fill) border-box}
 .editor .md-line.list-line>.md-gen-glyph.has-tags.is-linked:before{background:var(--gen-fill) border-box}
+/* Generator items: the title in the diamond's colors; underlined (in the same colors) and clickable once it is a note. */
+.editor .gen-title{color:color-mix(in srgb,var(--gen-ink,var(--accent)) 82%,var(--ink))}
+.editor .gen-title.is-linked{cursor:pointer;background:var(--gen-line,linear-gradient(var(--gen-ink,var(--accent)),var(--gen-ink,var(--accent)))) left bottom/100% 1.5px no-repeat;padding-bottom:1px;-webkit-box-decoration-break:clone;box-decoration-break:clone;transition:background-size .12s}
+.editor .gen-title.is-linked:hover{background-size:100% 2.5px}
+.editor .md-line.md-active .gen-title.is-linked{cursor:text}
 /* Reveal list syntax in the existing gutter, never in the text flow.
    The body of the item must retain exactly the same x position on focus. */
 /* Keep the complete Markdown prefix in DOM textContent (source of truth).
@@ -788,7 +793,12 @@ function renderEditor(a=selectionState.anchor,b=selectionState.focus,focus=false
   }else p.textContent=info.prefix;
   line.appendChild(p);
 }
- let content=mk('span','md-content');if(info.type==='divider'&&!isActive)line.classList.add('rule-hidden');if(info.type==='table')renderTableCells(content,info.body,offset,{anchor:a,focus:b});else if(info.type==='math-block')renderBasicMath(content,info.body);else if(info.type==='code')renderCodeText(content,info.body,codeLang);else if(info.type==='fence'||info.type==='yaml'||info.type==='math-fence')content.appendChild(document.createTextNode(info.body));else inlineToDOM(content,info.body,offset+info.prefix.length,{anchor:a,focus:b});line.appendChild(content);if(raw==='')content.appendChild(document.createElement('br'));
+ let content=mk('span','md-content');if(info.type==='divider'&&!isActive)line.classList.add('rule-hidden');if(info.type==='table')renderTableCells(content,info.body,offset,{anchor:a,focus:b});else if(info.type==='math-block')renderBasicMath(content,info.body);else if(info.type==='code')renderCodeText(content,info.body,codeLang);else if(info.type==='fence'||info.type==='yaml'||info.type==='math-fence')content.appendChild(document.createTextNode(info.body));else if(info.gen){
+  // A generator item: its title (before the trailing tags) gets the diamond's colors, underlined when it is a note.
+  const m=(' '+info.body).match(GEN_TAIL),cut=m?Math.max(0,m.index-1):info.body.length,base=offset+info.prefix.length,sl={anchor:a,focus:b};
+  if(cut>0){const gt=mk('span','gen-title'),tg=smartNames({md:raw});if(tg.length){gt.style.setProperty('--gen-ink',`var(--stg-${smartColor(tg[0])})`);gt.style.setProperty('--gen-line',genGlyphFill(tg).replace('linear-gradient(45deg','linear-gradient(90deg'))}gt.classList.toggle('is-linked',!!genFind(genTitle(raw)));inlineToDOM(gt,info.body.slice(0,cut),base,sl);content.appendChild(gt)}
+  if(cut<info.body.length)inlineToDOM(content,info.body.slice(cut),base+cut,sl)}
+ else inlineToDOM(content,info.body,offset+info.prefix.length,{anchor:a,focus:b});line.appendChild(content);if(raw==='')content.appendChild(document.createElement('br'));
  if(info.type==='fence'&&info.language){let badge=mk('span','code-language');badge.setAttribute('data-lang',info.language);line.appendChild(badge)}
  if(info.type==='heading'||(['bullet','ordered','task'].includes(info.type)&&i+1<lines.length&&['bullet','ordered','task'].includes(blockInfo(lines[i+1],false).type)&&blockInfo(lines[i+1],false).indent>info.indent)){let btn=mk('button','fold-handle');btn.type='button';btn.contentEditable='false';btn.setAttribute('data-fold',String(i));btn.title='Recolher ou expandir';btn.tabIndex=-1;line.insertBefore(btn,line.firstChild);if(info.type!=='heading')line.classList.add('foldable-list')}
  
@@ -1356,7 +1366,7 @@ function genCommitLine(raw,before,at=-1){
  notes.unshift(note);if(genFind(t)!==note){notes.shift();return out}
  out.created=note;return out;
 }
-function refreshGenState(){for(const l of lineData){if(!l.info.gen)continue;const gl=l.el.querySelector(':scope>.md-gen-glyph');if(!gl)continue;const on=!!genFind(genTitle(l.raw));gl.classList.toggle('is-linked',on);gl.title=on?'Abrir nota':'Criar e abrir nota';gl.setAttribute('aria-label',gl.title)}}
+function refreshGenState(){for(const l of lineData){if(!l.info.gen)continue;const gl=l.el.querySelector(':scope>.md-gen-glyph');if(!gl)continue;const on=!!genFind(genTitle(l.raw));gl.classList.toggle('is-linked',on);l.el.querySelector('.gen-title')?.classList.toggle('is-linked',on);gl.title=on?'Abrir nota':'Criar e abrir nota';gl.setAttribute('aria-label',gl.title)}}
 function genAnnounce(made,renamed){if(!made.length&&!renamed.length)return;persist();renderNav();renderList();toast(made.length>1?made.length+' notas criadas':made.length?'Nota criada: '+title(made[0]):'Nota renomeada: '+title(renamed[0]))}
 function commitGen(indices,render=true){
  const n=findNote();if(!n||n.deleted){genPending.clear();return}
@@ -1503,6 +1513,9 @@ ed.addEventListener('click',e=>{
  // A smart tag opens its view on a click, except on the line being edited, where the click only
  // places the caret (⌘/Ctrl+click opens it there). Alt+click always places the caret.
  let smart=e.target.closest('.smart-tag');if(smart&&!e.altKey&&(e.metaKey||e.ctrlKey||readMode||!smartDownEditing)){e.preventDefault();showTag(smart.textContent.replace(/^#+/,''));return}
+ // A generator item that is a note opens it on a click, as a link, except on the line being edited
+ // (there ⌘/Ctrl+click opens it); Alt+click always places the caret.
+ let gtitle=e.target.closest('.gen-title.is-linked');if(gtitle&&!e.altKey&&(e.metaKey||e.ctrlKey||readMode||!smartDownEditing)){e.preventDefault();openGenItem(+gtitle.closest('.md-line').dataset.index);return}
  // Inside a generator list the text is for editing (as in Tana); the diamond
  // or ⌘/Ctrl+click on the text opens the item's note.
  let genLine=e.target.closest('.line-gen');if(genLine&&(e.metaKey||e.ctrlKey)&&!e.altKey){e.preventDefault();openGenItem(+genLine.dataset.index);return}
