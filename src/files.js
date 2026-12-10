@@ -7,6 +7,10 @@
 // Rules that protect the files:
 // - Nothing that comes from the server deletes a file. Remote tombstones are
 //   refused by the engine (keepTombstoned) and removals are ignored here.
+//   The one exception is a note the app moved to its trash (`deleted: true`):
+//   its file goes to the Mac's Trash (recoverable there), and only if it
+//   still holds the last known text. The scan then turns the missing file
+//   into a deletion, as when it is deleted in Finder.
 // - A new name from the app moves the file (rename), never over another
 //   file: if the name is taken, the file keeps its name and the app learns it.
 // - A tracked file that is missing becomes a deletion only if its folder was
@@ -28,6 +32,7 @@
 //   write(abs, text)   atomic replace, creates parent folders
 //   create(abs, text) -> boolean   exclusive create (false if it exists)
 //   rename(from, to) -> boolean    move, false if `to` is another existing file
+//   trash(abs) -> boolean          move to the Mac's Trash, false if it could not
 
 import { conflictPath, hashString } from './engine.js';
 
@@ -236,6 +241,20 @@ export function createFolderSync({
       known.add(u.id);
       missing.delete(u.id);
       const cur = notes.get(u.id);
+      if (cur && u.deleted && !cur.deleted) {
+        // Moved to the app's trash: the file goes to the Mac's Trash, unless it
+        // was edited here and not scanned yet (then the next scan brings the
+        // note back, with the Mac's text).
+        const root = rootOf(folder), abs = root && root + '/' + cur.src.path;
+        const onDisk = root && disk.has(u.id) ? fs.read(abs) : null;
+        let gone = onDisk === null;
+        if (!gone && onDisk === disk.get(u.id) && inside(root, abs)) {
+          try { gone = !!fs.trash?.(abs); } catch (e) { log(`falha ao mover para o Lixo ${cur.src.path}: ${e.code || e.message}`); }
+        }
+        if (gone) { notes.set(u.id, { ...u, src: { ...u.src, path: cur.src.path } }); pending.delete(u.id); log(`movido para o Lixo: ${cur.src.path}`); }
+        else log(`exclusão recusada, o arquivo mudou no Mac: ${cur.src.path}`);
+        continue;
+      }
       if (cur) {
         // A new name from the app renames the file; if that is refused, the
         // file keeps its path and this version (with that path) goes back.

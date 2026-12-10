@@ -1,6 +1,7 @@
 // The filesystem interface src/files.js expects, over node:fs.
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 
 const skip = name => name.startsWith('.') || name === 'node_modules';
 
@@ -49,6 +50,12 @@ export const nodeFs = {
     if (!same && fs.existsSync(to)) return false;
     fs.renameSync(from, to);
     return true;
+  },
+
+  // To the Mac's Trash (Finder's "Put Back" works), with macOS's own trash tool.
+  trash(abs) {
+    try { execFileSync('/usr/bin/trash', [abs], { stdio: 'ignore', timeout: 15000 }); } catch {}
+    return !fs.existsSync(abs);
   },
 
   create(abs, text) {

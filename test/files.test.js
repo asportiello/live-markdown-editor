@@ -12,7 +12,7 @@ function makeDisk(world, initial = {}) {
   const files = new Map();
   const dirs = new Set([ROOT]);
   const links = new Map(); // symlinked folder -> its target
-  const disk = { files, dirs, links, fail: null, writes: 0, renames: 0 };
+  const disk = { files, dirs, links, fail: null, writes: 0, renames: 0, trashed: new Map() };
   const err = code => Object.assign(new Error(code), { code });
   const real = p => { for (const [from, to] of links) if (p === from || p.startsWith(from + '/')) return to + p.slice(from.length); return p; };
   const isDir = p => dirs.has(p) || [...files.keys()].some(f => f.startsWith(p + '/'));
@@ -36,6 +36,7 @@ function makeDisk(world, initial = {}) {
       const f = files.get(a); files.delete(a); files.set(b, f); disk.renames++;
       return true;
     },
+    trash(abs) { const r = real(abs); if (!files.has(r)) return false; disk.trashed.set(r, files.get(r).text); files.delete(r); return true; },
   };
   // What the user does on the Mac (another editor, Finder).
   disk.edit = (rel, text) => put(ROOT + '/' + rel, text);
@@ -218,6 +219,42 @@ test('a file deleted on the Mac disappears from the phone after the grace period
   mac.scan(); await w.settle();
   assert.equal(byPath(phone, 'Mundos.md'), undefined);
   assert.ok([...w.server.values()].some(v => v._purged));
+  assertFilesMatch(w, mac, phone);
+});
+
+function phoneTrash(phone, path) {
+  const i = phone.notes.findIndex(n => n.src?.path === path);
+  phone.notes[i] = { ...phone.notes[i], deleted: true, updatedAt: stamp() };
+  phone.engine.schedule();
+  return phone.notes[i].id;
+}
+
+test('a file moved to the trash in the app goes to the Mac Trash and disappears everywhere', async () => {
+  const { w, disk, mac, phone } = await setup();
+  phoneTrash(phone, 'Mundos.md');
+  await w.settle();
+  assert.equal(disk.text('Mundos.md'), undefined, 'no longer in the folder');
+  assert.equal(disk.trashed.get(ROOT + '/Mundos.md'), '# Mundos\nTerra', 'in the Trash, text intact');
+  mac.scan(); await w.settle();               // the folder watcher notices the file is gone
+  await w.advance(4000); mac.scan(); await w.settle();
+  assert.equal(byPath(phone, 'Mundos.md'), undefined);
+  assert.equal(disk.text('sub/Heróis.md'), 'Aladim', 'other files untouched');
+  mac.scan(); await w.settle();
+  assert.equal(disk.text('Mundos.md'), undefined, 'never recreated');
+  assertFilesMatch(w, mac, phone);
+});
+
+test('a file edited on the Mac is not trashed: the note comes back with the Mac text', async () => {
+  const { w, disk, mac, phone } = await setup();
+  disk.edit('Mundos.md', 'editado no Mac');
+  phoneTrash(phone, 'Mundos.md');
+  await w.settle();
+  assert.equal(disk.text('Mundos.md'), 'editado no Mac');
+  assert.equal(disk.trashed.size, 0);
+  mac.scan(); await w.settle();
+  const n = byPath(phone, 'Mundos.md');
+  assert.equal(n.md, 'editado no Mac');
+  assert.equal(n.deleted, false);
   assertFilesMatch(w, mac, phone);
 });
 
