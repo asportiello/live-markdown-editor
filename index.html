@@ -255,6 +255,9 @@ body .editor pre code{color:inherit}
 body .editor blockquote{border-left-color:var(--quote)}
 body .editor mark,body .editor span[style*="background-color"],body .editor .kind-highlight>.md-token-body{background:var(--mark);color:var(--markink)}
 body .editor .hash-tag{color:var(--tag);background:var(--tagbg)}
+/* Smart tag (##nome), as Tana's supertags: an outlined pill, distinct from a plain #tag. */
+body .editor .smart-tag{color:var(--tag);background:var(--tagbg);box-shadow:inset 0 0 0 1px var(--line);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tag) 45%,transparent);border-radius:999px;padding:0 7px 0 5px;font-weight:600;font-size:.92em;white-space:nowrap}
+body .editor .smart-tag>.smart-hash{opacity:.5;font-weight:500;letter-spacing:-.08em;margin-right:.12em}
 body .editor ::selection,body .editor .md-format .md-marker::selection{background:var(--sel);color:inherit}
 body .editor .md-line .code-string{color:var(--syn-s)}
 body .editor .md-line .code-number{color:var(--syn-n)}
@@ -330,7 +333,7 @@ function openWiki(raw){let target=wikiTarget(raw),sectionPart=wikiSection(raw);i
 }
 function persist(){try{localStorage.setItem(key,JSON.stringify(notes));window.__notesBridge?.onPersist?.();return true}catch(e){$('saveState').textContent='Falha ao salvar';return false}}
 function toast(s){let a=$('toast');a.textContent=s;a.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>a.classList.remove('show'),2300)}
-function tags(n){return [...new Set([...((n?.md||'').matchAll(/(?:^|\s)#([\p{L}\p{N}][\p{L}\p{N}_\/-]*)/gu))].map(m=>m[1].toLowerCase()))]}
+function tags(n){return [...new Set([...((n?.md||'').matchAll(/(?:^|\s)##?([\p{L}\p{N}][\p{L}\p{N}_\/-]*)/gu))].map(m=>m[1].toLowerCase()))]}
 // Colored highlights, as in Bear: ==🟣text== (the emoji is part of the hidden marker).
 const HL_COLORS={'🔴':'red','🟠':'orange','🟡':'yellow','🟢':'green','🔵':'blue','🟣':'purple'},HL_COLOR=/^(?:🔴|🟠|🟡|🟢|🔵|🟣)/u;
 function plain(s){return s.replace(/==(?:🔴|🟠|🟡|🟢|🔵|🟣)/gu,'==').replace(/^\s{0,3}#{1,6}\s+/,'').replace(/^\s*(?:[-+*]|\d+[.)]|\[-\])\s+(?:\[[ xX]\]\s*)?/,'').replace(/\*\*|__|~~|==|`|\*/g,'').replace(/\[([^\]]+)\]\([^)]+\)/g,'$1').trim()}
@@ -451,7 +454,7 @@ function inlineToDOM(parent,source,base,sel,depth=0){let buf='',bufBase=0;
  if(wiki){token('wiki','[[',wiki[1],']]',abs,false);let el=parent.lastElementChild;let target=wikiTarget(wiki[1]);el.dataset.wiki=wiki[1];if(wiki[1].includes('|')){let parts=wiki[1].split('|');let mid=el.querySelector('.md-token-body');mid.replaceChildren(mk('span','wiki-targetpart',parts.slice(0,-1).join('|')+'|'),mk('span','wiki-alias',parts.at(-1)))}el.title='Clique para abrir '+target+' · Alt+clique para editar';el.classList.toggle('wiki-missing',!resolveWiki(wiki[1]));i+=wiki[0].length;continue}
  let link=rem.match(/^(!?)\[([^\]\n]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+)\)/);if(link){token(link[1]?'image':'link',link[1]+'[',link[2],']('+link[3]+')',abs,!link[1]);i+=link[0].length;continue}
  let hit=false;for(let [m,k] of [['**','bold'],['__','bold'],['~~','strike'],['==','highlight'],['`','code'],['*','italic'],['_','italic']]){if(!rem.startsWith(m))continue;if(m==='_'&&(i>0&&/[\p{L}\p{N}]/u.test(source[i-1])))continue;let end=findInlineClose(source,i,m);if(end<=i+m.length||source.slice(i+m.length,end).includes('\n'))continue;let open=m,kk=k,inner=source.slice(i+m.length,end);if(k==='highlight'){const c=inner.match(HL_COLOR);if(c&&c[0].length<inner.length){open=m+c[0];inner=inner.slice(c[0].length);kk='highlight hl-'+HL_COLORS[c[0]]}}token(kk,open,inner,m,abs,k!=='code');i=end+m.length;hit=true;break}if(hit)continue;
- let tag=rem.match(/^#[\p{L}\p{N}][\p{L}\p{N}_\/-]*/u);if(tag&&(i===0||/\s|\(/.test(source[i-1]))){emit();parent.appendChild(mk('span','hash-tag',tag[0]));i+=tag[0].length;continue}
+ let tag=rem.match(/^##?[\p{L}\p{N}][\p{L}\p{N}_\/-]*/u);if(tag&&(i===0||/\s|\(/.test(source[i-1]))){emit();if(tag[0][1]==='#'){const st=mk('span','smart-tag');st.appendChild(mk('span','smart-hash','##'));st.appendChild(document.createTextNode(tag[0].slice(2)));parent.appendChild(st)}else parent.appendChild(mk('span','hash-tag',tag[0]));i+=tag[0].length;continue}
  buf+=source[i++];}
  emit();}
 // Indent width in columns; a tab counts as one level (2 columns), as in listDepth.
@@ -1016,7 +1019,7 @@ function rewriteWikiLinks(md,old,value){let fence=false;return md.split('\n').ma
 // item and its note are tied by that title. Only lines the user actually
 // edited are committed (on Enter, on leaving the line, on switching notes).
 const genPending=new Map(); // line index -> raw line before the first edit (for renames)
-const GEN_TAIL=/((?:[ \t]+#[\p{L}\p{N}][\p{L}\p{N}_\/-]*)+)[ \t]*$/u;
+const GEN_TAIL=/((?:[ \t]+##?[\p{L}\p{N}][\p{L}\p{N}_\/-]*)+)[ \t]*$/u;
 function genSplit(raw){const info=blockInfo(raw,false);if(!info.gen)return null;let body=' '+info.body,tail='';const m=body.match(GEN_TAIL);if(m){tail=m[1].trim();body=body.slice(0,m.index)}return{prefix:info.prefix,body:body.trim(),tail}}
 function genName(body){return body.replace(/!?\[\[([^\]\n]+)\]\]/g,(m,c)=>{const p=c.split('|');return p.length>1?p.at(-1):wikiTarget(c)}).replace(/\s+/g,' ').trim()}
 // The note title an item stands for: the same text title() reads from `# <item>`.
