@@ -523,7 +523,13 @@ function wikiSection(raw){return String(raw||'').split('|')[0].split('#').slice(
 function noteSlug(text){return normalizeWikiName(text.replace(/^#{1,6}\s+/,'' )).replace(/[^\p{L}\p{N} _-]/gu,'').replace(/\s+/g,'-')}
 function resolveWiki(raw){let target=normalizeWikiName(wikiTarget(raw));if(!target)return findNote();return notes.find(n=>!n.deleted&&!n.archived&&(normalizeWikiName(title(n))===target||normalizeWikiName(n.id)===target))||null}
 function openWiki(raw){let target=wikiTarget(raw),sectionPart=wikiSection(raw);if(!target&&!sectionPart)return;let note=resolveWiki(raw);
- if(!note){if(!confirm('Criar a nota "'+target+'"?'))return;note={id:uid(),md:'# '+target,createdAt:now(),updatedAt:now(),archived:false,deleted:false,pinned:false};notes.unshift(note);persist();renderNav()}
+ // A link in a file from a Mac folder creates its note as a file in that same folder (and subfolder).
+ if(!note){const from=findNote(),src=from?.src;let path='';
+  if(src){path=genFilePath(src.path,target);if(!path)return;if(notes.some(o=>!o.deleted&&o.src?.folder===src.folder&&o.src.path.toLowerCase()===path.toLowerCase())){toast('Já existe um arquivo com esse nome');return}}
+  if(!confirm('Criar a nota "'+target+'"'+(src?' em '+src.name:'')+'?'))return;
+  note=src?{id:uid(),md:'',src:{folder:src.folder,name:src.name,path},createdAt:now(),updatedAt:now(),archived:false,deleted:false,pinned:false}
+   :{id:uid(),md:'# '+target,createdAt:now(),updatedAt:now(),archived:false,deleted:false,pinned:false};
+  notes.unshift(note);dropIdx();persist();renderNav()}
  if(note.id!==activeId)goToNote(note);
  if(sectionPart)requestAnimationFrame(()=>jumpToSection(sectionPart));
 }
