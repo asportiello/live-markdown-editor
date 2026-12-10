@@ -438,6 +438,15 @@ body.kot-dragging iframe{pointer-events:none}
 .app.kot-open~.formatbar{left:calc(188px + 270px + (100vw - 188px - 270px - var(--kot,400px)) / 2)}
 .app.kot-open.nav-collapsed~.formatbar{left:calc(270px + (100vw - 270px - var(--kot,400px)) / 2)}
 }
+.hover-pop{position:fixed;z-index:60;width:min(430px,calc(100vw - 24px));max-height:min(380px,calc(100vh - 24px));overflow:auto;overscroll-behavior:contain;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:14px 20px 12px;cursor:pointer;animation:hoverIn .12s ease-out}
+@keyframes hoverIn{from{opacity:0;transform:translateY(3px)}}
+.hover-folder{font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+.hover-title{font-size:19px;font-weight:760;letter-spacing:-.2px;line-height:1.3;margin-bottom:8px}
+.hover-pop .paper-meta{margin:0 0 10px;gap:6px 10px}
+.hover-pop .meta-tag{font-size:11.5px;padding:5px 9px 5px 7px}
+.hover-pop .meta-parent{font-size:11px;padding:4px 8px 4px 7px}
+.hover-pop .editor{min-height:0;zoom:.86}
+.hover-empty,.hover-more{font-size:12px;color:var(--muted);font-style:italic}
 .tag-view{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
 .tag-view .meta-tag{font-size:12.5px;padding:6px 10px 6px 8px}
 .tag-new{margin-left:auto;border:0;cursor:pointer;font-family:inherit;font-size:12px;font-weight:640;line-height:1;color:var(--accent);background:var(--accentweak);padding:7px 11px;border-radius:8px;transition:filter .15s}
@@ -619,7 +628,7 @@ function renderPaperTitle(n){const el=$('paperTitle');let show=false;if(n?.src){
 // and the items or lists it sits under. A parent item without a note yet opens its list.
 // Where a generated note sits: its parent items (their notes, or the list when not made yet) or the list itself.
 function genParents(n){const e=n&&!n.deleted?genEntry(n):null;return (e?.parents||[]).map(p=>{const L=notes.find(x=>x.id===p.list);if(p.title){const note=genFind(p.title);if(note?.id===n.id)return null;return{label:p.title,id:(note||L)?.id,made:!!note}}return L&&L.id!==n.id?{label:title(L),id:L.id,made:true}:null}).filter(p=>p?.id)}
-function renderPaperMeta(n){const el=$('paperMeta'),e=n&&!n.deleted?genEntry(n):null,st=n&&!n.deleted?[...new Set([...smartNames({md:ownText(n)}),...(e?.tags||[])])]:[];
+function renderPaperMeta(n,el=$('paperMeta')){const e=n&&!n.deleted?genEntry(n):null,st=n&&!n.deleted?[...new Set([...smartNames({md:ownText(n)}),...(e?.tags||[])])]:[];
  const parents=genParents(n);
  el.classList.toggle('hide',!st.length&&!parents.length);
  el.innerHTML=(st.length?`<div class="meta-tags">${st.map(t=>{const ps=tagParents(t);return `<button class="meta-tag st-${smartColor(t)}" data-meta-tag="${escapeHtml(t)}" title="Ver notas com ##${escapeHtml(t)}${ps.length?' (dentro de ##'+escapeHtml(ps.join(', ##'))+')':''}">${ps.length?`<span class="meta-tag-up">${escapeHtml(ps.join(', '))} ›</span>`:''}${escapeHtml(t)}</button>`}).join('')}</div>`:'')+(parents.length?`<div class="meta-parents"><span class="meta-label">em</span>${parents.map(p=>`<button class="meta-parent${p.made?'':' pending'}" data-meta-note="${escapeHtml(p.id)}" title="${p.made?'Abrir':'Abrir a lista com'} ${escapeHtml(p.label)}">${escapeHtml(p.label)}</button>`).join('')}</div>`:'')}
@@ -792,11 +801,7 @@ function renderEditor(a=selectionState.anchor,b=selectionState.focus,focus=false
   }else p.textContent=info.prefix;
   line.appendChild(p);
 }
- let content=mk('span','md-content');if(info.type==='divider'&&!isActive)line.classList.add('rule-hidden');if(info.type==='table')renderTableCells(content,info.body,offset,{anchor:a,focus:b});else if(info.type==='math-block')renderBasicMath(content,info.body);else if(info.type==='code')renderCodeText(content,info.body,codeLang);else if(info.type==='fence'||info.type==='yaml'||info.type==='math-fence')content.appendChild(document.createTextNode(info.body));else if(info.gen){
-  // A generator item: its title (before the trailing tags) gets the diamond's colors, underlined when it is a note.
-  const m=(' '+info.body).match(GEN_TAIL),cut=m?Math.max(0,m.index-1):info.body.length,base=offset+info.prefix.length,sl={anchor:a,focus:b};
-  if(cut>0){const gt=mk('span','gen-title'),tg=smartNames({md:raw});if(tg.length){gt.style.setProperty('--gen-ink',`var(--stg-${smartColor(tg[0])})`);gt.style.setProperty('--gen-line',genGlyphFill(tg).replace('linear-gradient(45deg','linear-gradient(90deg'))}gt.classList.toggle('is-linked',!!genFind(genTitle(raw)));inlineToDOM(gt,info.body.slice(0,cut),base,sl);content.appendChild(gt)}
-  if(cut<info.body.length)inlineToDOM(content,info.body.slice(cut),base+cut,sl)}
+ let content=mk('span','md-content');if(info.type==='divider'&&!isActive)line.classList.add('rule-hidden');if(info.type==='table')renderTableCells(content,info.body,offset,{anchor:a,focus:b});else if(info.type==='math-block')renderBasicMath(content,info.body);else if(info.type==='code')renderCodeText(content,info.body,codeLang);else if(info.type==='fence'||info.type==='yaml'||info.type==='math-fence')content.appendChild(document.createTextNode(info.body));else if(info.gen)genBodyDOM(content,info,raw,offset+info.prefix.length,{anchor:a,focus:b});
  else inlineToDOM(content,info.body,offset+info.prefix.length,{anchor:a,focus:b});line.appendChild(content);if(raw==='')content.appendChild(document.createElement('br'));
  if(info.type==='fence'&&info.language){let badge=mk('span','code-language');badge.setAttribute('data-lang',info.language);line.appendChild(badge)}
  if(info.type==='heading'||(['bullet','ordered','task'].includes(info.type)&&i+1<lines.length&&['bullet','ordered','task'].includes(blockInfo(lines[i+1],false).type)&&blockInfo(lines[i+1],false).indent>info.indent)){let btn=mk('button','fold-handle');btn.type='button';btn.contentEditable='false';btn.setAttribute('data-fold',String(i));btn.title='Recolher ou expandir';btn.tabIndex=-1;line.insertBefore(btn,line.firstChild);if(info.type!=='heading')line.classList.add('foldable-list')}
@@ -1341,6 +1346,10 @@ function genName(body){return body.replace(/!?\[\[([^\]\n]+)\]\]/g,(m,c)=>{const
 function genTitle(raw){const g=genSplit(raw);if(!g)return '';const name=genName(g.body);return plain(name)?title({md:'# '+name}):''}
 function genFind(t){const k=normalizeWikiName(t),kf=normalizeWikiName(String(t||'').replace(/[\/\\:]/g,'-').replace(/^\.+/,''));return k?notes.find(n=>!n.deleted&&!n.archived&&(normalizeWikiName(title(n))===k||!!n.src&&normalizeWikiName(title(n))===kf))||null:null}
 // Path of a generated file: the list's subfolder plus the item's title, made safe as a file name.
+// A generator item's text: the title (before the trailing tags) is underlined in the diamond's colors once it is a note.
+function genBodyDOM(content,info,raw,base,sl){const m=(' '+info.body).match(GEN_TAIL),cut=m?Math.max(0,m.index-1):info.body.length;
+ if(cut>0){const gt=mk('span','gen-title'),tg=smartNames({md:raw});if(tg.length){gt.style.setProperty('--gen-ink',`var(--stg-${smartColor(tg[0])})`);gt.style.setProperty('--gen-line',genGlyphFill(tg).replace('linear-gradient(45deg','linear-gradient(90deg'))}gt.classList.toggle('is-linked',!!genFind(genTitle(raw)));inlineToDOM(gt,info.body.slice(0,cut),base,sl);content.appendChild(gt)}
+ if(cut<info.body.length)inlineToDOM(content,info.body.slice(cut),base+cut,sl)}
 function genFilePath(listPath,t){const name=String(t||'').replace(/[\/\\:]/g,'-').replace(/^\.+/,'').trim();if(!name)return '';return (listPath.includes('/')?listPath.slice(0,listPath.lastIndexOf('/')+1):'')+name+'.md'}
 function genCommitLine(raw,before,at=-1){
  const out={created:null,renamed:null},g=genSplit(raw),t=genTitle(raw);if(!g||!t||genFind(t))return out;
@@ -1548,6 +1557,49 @@ function openNoteMenu(card,x,y){const id=card.dataset.id,n=notes.find(o=>o.id===
  const items=n.deleted?[it('restore','upload','Restaurar'),'<hr>',it('delete','trash-2','Excluir definitivamente',1)]
   :[it('open','book-open','Abrir'),it('rename','square-pen','Renomear'),it('copy','copy','Copiar Markdown'),it('export','download','Exportar .md'),'<hr>',it('pin','pin',n.pinned?'Desafixar':'Fixar'),...(n.src?[it('delete','trash-2','Mover para o Lixo do Mac',1)]:[it('archive','archive',n.archived?'Desarquivar':'Arquivar'),it('delete','trash-2','Mover para lixeira',1)])];
  const m=$('noteMenu');m.innerHTML=items.join('');icons();m.classList.add('show');const r=m.getBoundingClientRect();m.style.left=Math.max(8,Math.min(innerWidth-r.width-8,x))+'px';m.style.top=Math.max(8,Math.min(innerHeight-r.height-8,y))+'px'}
+// Hover preview of a linked note, as in Theophilus and Obsidian: rest the pointer on a [[link]] or on a
+// generator item that is a note. The preview stays while the pointer is on it; links inside it open
+// their own preview; a click opens the note (⌘/Alt follow the tabs plugin's modes).
+const HOVER_SEL='.kind-wiki[data-wiki],.kind-embed[data-wiki],.gen-title.is-linked';
+var hov={pops:[],showT:0,hideT:0};
+function hoverNote(el){if(el.matches('.gen-title')){const raw=el.closest('.md-line')?.dataset.raw;return raw!=null?genFind(genTitle(raw)):null}return resolveWiki(el.dataset.wiki)}
+function hoverClose(from=0){clearTimeout(hov.hideT);for(const p of hov.pops.splice(from))p.el.remove()}
+// A read-only rendering of a note, with the editor's own blocks and inline pieces.
+function previewDOM(md,max=90){const box=mk('div','editor hover-body');let inCode=false,blank=false,count=0;const lines=md.split('\n');let i=0;
+ if(lines[0]==='---'){const end=lines.indexOf('---',1);if(end>0&&end<30)i=end+1}
+ for(;i<lines.length&&count<max;i++){const raw=lines[i],info=blockInfo(raw,inCode);if(info.openFence){inCode=!inCode;continue}
+  if(!raw.trim()&&!inCode){if(blank)continue;blank=true}else blank=false;count++;
+  const line=mk('div','md-line line-'+info.type);line.dataset.raw=raw;if(info.type==='heading')line.classList.add('heading-'+info.level);
+  if(['bullet','ordered','task'].includes(info.type)){line.style.setProperty('--nest',Math.min(8,Math.floor(info.indent/2)));line.classList.add('list-line');let g;
+   if(info.gen){line.classList.add('line-gen');g=mk('span','md-gen-glyph');const f=genGlyphFill(smartNames({md:raw}));if(f){g.classList.add('has-tags');g.style.setProperty('--gen-fill',f)}if(genFind(genTitle(raw)))g.classList.add('is-linked')}
+   else if(info.type==='task'){g=mk('span','md-task-glyph');g.classList.toggle('checked',!!info.checked)}else{g=mk('span','md-list-glyph');g.dataset.glyph=info.type==='ordered'?info.marker:'•'}line.appendChild(g)}
+  if(info.type==='quote'){line.classList.add('quote-line');line.style.setProperty('--quote-depth',String(info.depth||1))}
+  if(inCode||info.type==='code')line.classList.add('code-line');
+  const content=mk('span','md-content'),sl={anchor:-1,focus:-1};
+  if(inCode||info.type==='code'||info.type==='table'||info.type==='yaml')content.textContent=info.body??raw;else if(info.gen)genBodyDOM(content,info,raw,0,sl);else inlineToDOM(content,info.body,0,sl);
+  if(!raw.trim())content.appendChild(document.createElement('br'));line.appendChild(content);box.appendChild(line)}
+ if(i<lines.length)box.appendChild(mk('div','hover-more','…'));return box}
+function hoverShow(el){const n=hoverNote(el);if(!n||n.deleted)return;const level=hov.pops.findIndex(p=>p.el.contains(el))+1;hoverClose(level);
+ const pop=mk('div','hover-pop');pop.dataset.note=n.id;pop.setAttribute('role','tooltip');
+ if(n.src)pop.appendChild(mk('div','hover-folder',n.src.name));
+ const first=(n.md.split('\n').find(l=>l.trim())||'');if(n.src||!/^#\s/.test(first))pop.appendChild(mk('div','hover-title',title(n)));
+ const meta=mk('div','paper-meta');renderPaperMeta(n,meta);if(!meta.classList.contains('hide'))pop.appendChild(meta);
+ const body=n.md.trim()?previewDOM(n.md):mk('div','hover-empty','Nota vazia');pop.appendChild(body);
+ document.body.appendChild(pop);
+ const r=el.getBoundingClientRect(),w=pop.offsetWidth,h=pop.offsetHeight;let x=Math.min(innerWidth-w-12,Math.max(12,r.left)),y=r.bottom+8;if(y+h>innerHeight-12)y=r.top-h-8>12?r.top-h-8:Math.max(12,innerHeight-h-12);
+ pop.style.left=x+'px';pop.style.top=y+'px';hov.pops.push({el:pop,anchor:el,id:n.id})}
+document.addEventListener('mouseover',e=>{if(!matchMedia('(hover:hover) and (pointer:fine)').matches)return;const t=e.target;
+ let keep=0;hov.pops.forEach((p,i)=>{if(p.el.contains(t)||p.anchor.contains(t))keep=i+1});
+ clearTimeout(hov.hideT);if(keep<hov.pops.length)hov.hideT=setTimeout(()=>hoverClose(keep),220);
+ const link=t.closest?.(HOVER_SEL);clearTimeout(hov.showT);if(!link||e.buttons||hov.pops.some(p=>p.anchor===link))return;
+ hov.showT=setTimeout(()=>{if(link.isConnected&&link.matches(':hover'))try{hoverShow(link)}catch(err){console.error('prévia',err)}},300)});
+document.addEventListener('click',e=>{const pop=e.target.closest?.('.hover-pop');if(!pop)return;if(String(getSelection()||''))return;e.preventDefault();
+ const tag=e.target.closest('[data-meta-tag]');if(tag){hoverClose(0);showTag(tag.dataset.metaTag);return}
+ const par=e.target.closest('[data-meta-note]'),link=e.target.closest(HOVER_SEL),n=par?notes.find(x=>x.id===par.dataset.metaNote):link?hoverNote(link):notes.find(x=>x.id===pop.dataset.note);
+ hoverClose(0);if(n&&n.id!==activeId)goToNote(n)});
+document.addEventListener('mousedown',e=>{if(hov.pops.length&&!e.target.closest?.('.hover-pop'))hoverClose(0)},true);
+document.addEventListener('keydown',e=>{if(['Meta','Control','Alt','Shift'].includes(e.key))return;clearTimeout(hov.showT);if(hov.pops.length)hoverClose(0)},true);
+document.addEventListener('scroll',e=>{if(hov.pops.length&&!e.target.closest?.('.hover-pop'))hoverClose(0)},true);
 // Right-click a supertag (in the text, the note header or the sidebar): choose its color, any color.
 let tagMenuName='';
 document.addEventListener('contextmenu',e=>{const t=e.target.closest?.('.smart-tag,.meta-tag[data-meta-tag],.nav-item[data-section^="tag:"]');if(!t)return;
