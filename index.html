@@ -446,6 +446,9 @@ body.kot-dragging iframe{pointer-events:none}
 .hover-pop .meta-tag{font-size:11.5px;padding:5px 9px 5px 7px}
 .hover-pop .meta-parent{font-size:11px;padding:4px 8px 4px 7px}
 .hover-pop .editor{min-height:0;zoom:.86}
+.hover-kot{height:0;overflow:hidden;margin:0 -20px;transition:height .2s ease}
+.hover-kot.ready{height:230px;margin:2px -20px 12px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);cursor:grab}
+.hover-kot iframe{display:block;width:100%;height:230px;border:0;background:#ebe3dc}
 .hover-empty,.hover-more{font-size:12px;color:var(--muted);font-style:italic}
 .tag-view{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
 .tag-view .meta-tag{font-size:12.5px;padding:6px 10px 6px 8px}
@@ -1584,10 +1587,15 @@ function hoverShow(el){const n=hoverNote(el);if(!n||n.deleted)return;const level
  if(n.src)pop.appendChild(mk('div','hover-folder',n.src.name));
  const first=(n.md.split('\n').find(l=>l.trim())||'');if(n.src||!/^#\s/.test(first))pop.appendChild(mk('div','hover-title',title(n)));
  const meta=mk('div','paper-meta');renderPaperMeta(n,meta);if(!meta.classList.contains('hide'))pop.appendChild(meta);
+ const k3=kotHoverBox(n);if(k3)pop.appendChild(k3);
  const body=n.md.trim()?previewDOM(n.md):mk('div','hover-empty','Nota vazia');pop.appendChild(body);
- document.body.appendChild(pop);
- const r=el.getBoundingClientRect(),w=pop.offsetWidth,h=pop.offsetHeight;let x=Math.min(innerWidth-w-12,Math.max(12,r.left)),y=r.bottom+8;if(y+h>innerHeight-12)y=r.top-h-8>12?r.top-h-8:Math.max(12,innerHeight-h-12);
- pop.style.left=x+'px';pop.style.top=y+'px';hov.pops.push({el:pop,anchor:el,id:n.id})}
+ document.body.appendChild(pop);pop._anchor=el.getBoundingClientRect();hoverPlace(pop);hov.pops.push({el:pop,anchor:el,id:n.id})}
+// Below the link (above it when there is no room), inside the window; again when the 3D view grows it.
+function hoverPlace(pop){const r=pop._anchor,w=pop.offsetWidth,h=pop.offsetHeight;let x=Math.min(innerWidth-w-12,Math.max(12,r.left)),y=r.bottom+8;if(y+h>innerHeight-12)y=r.top-h-8>12?r.top-h-8:Math.max(12,innerHeight-h-12);pop.style.left=x+'px';pop.style.top=y+'px'}
+// With the Kingdom of Tales plugin on, a note that is a game asset shows it in 3D in its preview.
+function kotHoverBox(n){if(!kot?.on||innerWidth<WS_MIN||kotTouch())return null;const t=title(n).trim(),known=kot.known.get(t);if(!t||known===null)return null;
+ const box=mk('div','hover-kot'+(known?' ready':'')),f=document.createElement('iframe');f.setAttribute('sandbox','allow-scripts allow-same-origin');f.setAttribute('allow','local-network-access; local-network; loopback-network');f.setAttribute('referrerpolicy','no-referrer');f.title='Asset 3D de '+t;
+ f.src=known?kot.base+'/'+known+(known.includes('?')?'&':'?')+'ui=0':kot.base+'/nota.html?name='+encodeURIComponent(t);box.appendChild(f);return box}
 document.addEventListener('mouseover',e=>{if(!matchMedia('(hover:hover) and (pointer:fine)').matches)return;const t=e.target;
  let keep=0;hov.pops.forEach((p,i)=>{if(p.el.contains(t)||p.anchor.contains(t))keep=i+1});
  clearTimeout(hov.hideT);if(keep<hov.pops.length)hov.hideT=setTimeout(()=>hoverClose(keep),220);
@@ -1720,7 +1728,7 @@ $('slideToggle').addEventListener('change',e=>setSlideTabs(e.target.checked));
 // Plugin "Kingdom of Tales: asset 3D": a pane at the right shows the game asset named like the open note.
 // The page comes from the project's local server: nota.html?name=… finds the asset, tells this window
 // ({type:'kot-asset', name, found, id}) and opens the 3D showcase on it. Only a name goes in the address.
-var kot={on:false,base:'http://localhost:8766',name:null,answered:false,closed:null,warned:false,timer:0};
+var kot={on:false,base:'http://localhost:8766',name:null,answered:false,closed:null,warned:false,timer:0,known:new Map()};
 function kotOrigin(u){try{const x=new URL(String(u).trim());return /^https?:$/.test(x.protocol)&&!x.username&&!x.password?x.origin:''}catch{return ''}}
 try{kot.on=localStorage.getItem(key+'-kot')==='on';const u=kotOrigin(localStorage.getItem(key+'-koturl')||'');if(u)kot.base=u;const w=+localStorage.getItem(key+'-kotw');if(w>=260)document.documentElement.style.setProperty('--kot',w+'px')}catch{}
 function kotShow(on){$('kotPane').classList.toggle('hide',!on);app.classList.toggle('kot-open',on)}
@@ -1732,10 +1740,16 @@ function kotRefresh(){try{if(!kot)return;const n=findNote(),t=kot.on&&innerWidth
  const url=kot.base+'/nota.html?name='+encodeURIComponent(t);$('kotOpen').href=url;$('kotName').textContent=t;
  // A short wait, so typing a title does not reload the pane at every key.
  kot.timer=setTimeout(()=>{if(kot.name!==t)return;$('kotFrame').src=url;kot.timer=setTimeout(()=>{if(kot.name!==t||kot.answered||kot.warned)return;kot.warned=true;kotMsg(`O servidor do Kingdom of Tales não respondeu em <b>${escapeHtml(kot.base)}</b>.<br>Na pasta do projeto, rode:<br><code>python3 -m http.server 8766 --bind 127.0.0.1</code>`);kotShow(true)},8000)},350)}catch(e){console.error('kot',e)}}
-addEventListener('message',e=>{const d=e.data;if(!kot.on||d?.type!=='kot-asset'||e.source!==$('kotFrame').contentWindow||e.origin!==kot.base||d.name!==kot.name)return;
+// What the server said about each name (its page, or null: no asset), so previews of known names load directly.
+const kotHref=h=>typeof h==='string'&&/^[\w.-]+\.html(\?[\w=&%.-]*)?$/.test(h);
+addEventListener('message',e=>{const d=e.data;if(!kot.on||d?.type!=='kot-asset'||e.origin!==kot.base||typeof d.name!=='string')return;
+ if(!d.error)kot.known.set(d.name,d.found&&kotHref(d.href)?d.href:null);
+ const box=[...document.querySelectorAll('.hover-kot')].find(b=>b.firstChild?.contentWindow===e.source);
+ if(box){if(d.found&&kotHref(d.href)){box.classList.add('ready');const pop=box.closest('.hover-pop');if(pop)hoverPlace(pop)}else box.remove();return}
+ if(e.source!==$('kotFrame').contentWindow||d.name!==kot.name)return;
  clearTimeout(kot.timer);kot.answered=true;kot.warned=false;
  if(d.error){kotMsg('Não foi possível carregar os assets do jogo:<br>'+escapeHtml(d.error));kotShow(kot.closed!==kot.name);return}
- kotMsg('');if(d.found&&typeof d.href==='string'&&/^[\w.-]+\.html(\?[\w=&%.-]*)?$/.test(d.href))$('kotOpen').href=kot.base+'/'+d.href;kotShow(!!d.found&&kot.closed!==kot.name)});
+ kotMsg('');if(d.found&&kotHref(d.href))$('kotOpen').href=kot.base+'/'+d.href;kotShow(!!d.found&&kot.closed!==kot.name)});
 function setKot(on){kot.on=on;try{localStorage.setItem(key+'-kot',on?'on':'off')}catch{}kot.name=null;clearTimeout(kot.timer);if(!on){kotShow(false);$('kotFrame').src='about:blank'}else kotRefresh();toast(on?'Kingdom of Tales ligado':'Kingdom of Tales desligado')}
 // Only on the computer that has the project: hidden on phones and tablets; the dialog checks that the
 // project's server answers on this machine, and the plugin can only be turned on where it does.
@@ -1745,7 +1759,7 @@ function kotProbe(){const rows=document.querySelectorAll('.kot-row'),hide=kotTou
  note.textContent='Procurando o servidor do projeto nesta máquina…';t.disabled=!kot.on;const base=kot.base,ac=new AbortController(),tm=setTimeout(()=>ac.abort(),2500);
  fetch(base+'/nota.html',{mode:'no-cors',cache:'no-store',signal:ac.signal}).then(()=>true,()=>false).then(ok=>{clearTimeout(tm);if(base!==kot.base)return;t.disabled=!ok&&!kot.on;note.textContent=ok?'Servidor encontrado nesta máquina.':'Servidor do projeto não encontrado nesta máquina ('+base+').'})}
 $('kotToggle').addEventListener('change',e=>setKot(e.target.checked));
-$('kotUrl').addEventListener('change',e=>{const u=kotOrigin(e.target.value);if(!u){toast('Endereço inválido');e.target.value=kot.base;return}kot.base=u;e.target.value=u;try{localStorage.setItem(key+'-koturl',u)}catch{}kot.name=null;kot.warned=false;kotRefresh();kotProbe()});
+$('kotUrl').addEventListener('change',e=>{const u=kotOrigin(e.target.value);if(!u){toast('Endereço inválido');e.target.value=kot.base;return}kot.base=u;kot.known.clear();e.target.value=u;try{localStorage.setItem(key+'-koturl',u)}catch{}kot.name=null;kot.warned=false;kotRefresh();kotProbe()});
 $('kotClose').addEventListener('click',()=>{kot.closed=kot.name;kotShow(false)});
 $('kotResize').addEventListener('pointerdown',e=>{e.preventDefault();const el=e.currentTarget;el.setPointerCapture(e.pointerId);document.body.classList.add('kot-dragging');let w=0;
  const move=ev=>{w=Math.round(Math.max(260,Math.min(innerWidth-620,innerWidth-ev.clientX)));document.documentElement.style.setProperty('--kot',w+'px')};
