@@ -752,7 +752,8 @@ function visibleSpot(r){if(!r||!caretHidden(r.node))return r;const start=r.node.
 function locationFor(pos){return visibleSpot(locationInLine(pos))}
 // After the markup around the caret hides (the caret left a link, say), the native caret may sit
 // inside it: put it back on a visible spot.
-function keepCaretVisible(sel){const s=getSelection();if(s?.rangeCount&&(caretHidden(s.focusNode)||caretHidden(s.anchorNode)))setSelection(sel.anchor,sel.focus,false)}
+// It also lands where the text offset says: a caret placed before the markers showed may sit past them.
+function keepCaretVisible(sel){const s=getSelection();if(!s?.rangeCount||!ed.contains(s.focusNode))return;if(caretHidden(s.focusNode)||caretHidden(s.anchorNode)||nodePos(s.focusNode,s.focusOffset)!==sel.focus||nodePos(s.anchorNode,s.anchorOffset)!==sel.anchor)setSelection(sel.anchor,sel.focus,false)}
 function locationInLine(pos){let l=getLineAt(Math.min(doc.length,Math.max(0,pos))),remaining=Math.min(pos-l.start,l.raw.length);
  // The final prefix character has no visual width in lists. A caret at the
  // start of the list body must therefore attach to the body, not to a hidden
@@ -897,6 +898,8 @@ function paintReveal(sel){const real=sel;if(readMode)sel={anchor:-2,focus:-2};
      (left!==right&&left<to&&right>from);
    el.classList.toggle('md-open',active);
  }
+ // Markup that just hid (the caret stepped out of a link) must not take the caret with it.
+ if(!readMode&&!rendering&&document.activeElement===ed)keepCaretVisible(real);
  selectionState={anchor:real.anchor,focus:real.focus};
 }
 function updateReveal(){
@@ -905,7 +908,7 @@ function updateReveal(){
  const sel=selectionOffsets();
  if(sel.anchor===selectionState.anchor&&sel.focus===selectionState.focus){wikiCompletion();return;}
  const t=titleLine();if(t){const p=t.start+t.info.prefix.length,fix=x=>x>=t.start&&x<p?p:x,a=fix(sel.anchor),f=fix(sel.focus);if(a!==sel.anchor||f!==sel.focus){setSelection(a,f,true);paintReveal({anchor:a,focus:f});wikiCompletion();return}}
- lastKind='';paintReveal(sel);keepCaretVisible(sel);wikiCompletion();
+ lastKind='';paintReveal(sel);wikiCompletion();
 }
 function checkpoint(kind='edit'){let t=Date.now();if(!['typing','delete'].includes(kind)||kind!==lastKind||t-lastGroup>850){history.push({md:doc,...selectionOffsets()});if(history.length>150)history.shift()}lastKind=kind;lastGroup=t;redo.length=0}
 function replaceRange(start,end,insert,caret=start+insert.length,kind='edit',force=true){verticalGoalX=null;start=Math.max(0,Math.min(doc.length,start));end=Math.max(start,Math.min(doc.length,end));const first=getLineAt(start).i,oldRaw=lineData[first]?.raw,nl=s=>(s.match(/\n/g)||[]).length;genShift(first,nl(doc.slice(start,end)),nl(insert));checkpoint(kind);doc=doc.slice(0,start)+insert+doc.slice(end);renderEditor(caret,caret,true);genMarkEdited(first,getLineAt(caret).i,oldRaw);changed();}
@@ -1095,15 +1098,8 @@ function goVertical(dir,extend){
 }
 function nextVisibleChar(pos,dir){
  let p=Math.max(0,Math.min(doc.length,pos+dir));
- // Skip source-only delimiter characters as a single cursor step.
- for(const token of ed.querySelectorAll('.md-token')){
-   const from=+token.dataset.from,bs=+token.dataset.bodyStart,
-         be=+token.dataset.bodyEnd,to=+token.dataset.to;
-   if(dir>0&&p>from&&p<bs)p=bs;
-   if(dir>0&&p>be&&p<to)p=to;
-   if(dir<0&&p>from&&p<bs)p=from;
-   if(dir<0&&p>be&&p<to)p=be;
- }
+ // Delimiters are walked one character at a time (Floresta|]] → Floresta]|]): stepping into a
+ // token reveals its markers, so every step lands on a visible character.
  let line=getLineAt(p);
  if(line?.el?.classList.contains('md-folded')){
    if(dir>0){let cursor=line.i;while(cursor<lineData.length&&lineData[cursor].el.classList.contains('md-folded'))cursor++;return cursor<lineData.length?visualStart(lineData[cursor]):doc.length}
