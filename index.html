@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
 <meta name="color-scheme" content="light dark" />
 <meta name="theme-color" content="#fdfcfa" media="(prefers-color-scheme: light)" />
 <meta name="theme-color" content="#17162a" media="(prefers-color-scheme: dark)" />
@@ -78,6 +78,21 @@ body .editor .kind-highlight.hl-purple>.md-token-body{background:rgba(150,82,240
 /* One shared gutter coordinate for rendered glyphs and editable Markdown markers. */
 .editor .md-line.list-line>.md-list-glyph{position:absolute;left:calc(0px + var(--nest,0)*25px);top:0;width:18px;height:1.75em;display:flex;align-items:center;justify-content:center;color:var(--accent);font-size:15px;font-weight:680;opacity:.90;pointer-events:none;line-height:1.75}
 .editor .md-line.list-line>.md-list-glyph:before{content:attr(data-glyph)}
+/* Numbers ("19.", "120.") never wrap: right-aligned against the item text, growing to the left. */
+.editor .md-line.line-ordered>.md-list-glyph,.editor .md-line.line-ordered.md-active>.md-prefix{width:auto;min-width:18px;left:calc(25px + var(--nest,0)*25px);transform:translateX(-100%);justify-content:flex-end;white-space:nowrap;overflow-wrap:normal}
+.editor .md-line.line-ordered.md-active>.md-prefix>.md-prefix-symbol{position:static;transform:none;white-space:nowrap}
+/* No zoom on phones: double-tap zoom is off; pinch is blocked in script (iOS ignores user-scalable). */
+html,body{touch-action:manipulation}
+/* Swipe left on a note in the list (touch) reveals a red delete button. */
+.note-row{position:relative;overflow:hidden}
+.note-row .note-card{transition:transform .2s ease}
+.note-row.swiping .note-card{transition:none}
+.note-row.open .note-card{transform:translateX(-88px)}
+.note-row.swiping,.note-row.open{border-radius:9px}
+.note-row.swiping .note-card,.note-row.open .note-card{background:var(--panel)}
+.note-row.swiping .note-card.selected,.note-row.open .note-card.selected{background:var(--active)}
+.note-del{position:absolute;top:0;right:0;bottom:0;width:88px;border:0;background:#e5484d;color:#fff;font-weight:650;font-size:13px;visibility:hidden;cursor:pointer}
+.note-row.swiping .note-del,.note-row.open .note-del{visibility:visible}
 .editor .md-line.list-line.md-active>.md-list-glyph{display:none}
 .editor .md-line.list-line>.md-task-glyph{position:absolute;left:calc(3px + var(--nest,0)*25px);top:6px;height:17px;width:17px;border:1.6px solid var(--accent);border-radius:5px;background:transparent;cursor:pointer;padding:0;display:inline-flex;align-items:center;justify-content:center;opacity:.85}
 .editor .md-line.list-line>.md-task-glyph.checked{background:var(--accent);color:white}
@@ -327,7 +342,7 @@ function folderName(id){return notes.find(n=>n.src?.folder===id)?.src.name||'Pas
 function sectionTitle(){if(section.startsWith('folder:'))return folderName(section.slice(7));return section.startsWith('tag:')?'#'+section.slice(4):(scopes.find(a=>a[0]===section)?.[1]||'Todas as notas')}
 function renderNav(){const own=notes.filter(n=>!n.src);let counts={all:own.filter(n=>!n.deleted&&!n.archived).length,today:own.filter(n=>!n.deleted&&!n.archived&&new Date(n.updatedAt).toDateString()===new Date().toDateString()).length,pinned:own.filter(n=>!n.deleted&&!n.archived&&n.pinned).length,todo:own.filter(n=>!n.deleted&&!n.archived&&/\[[ xX]\]/.test(n.md)).length,untagged:own.filter(n=>!n.deleted&&!n.archived&&!tags(n).length).length,archived:own.filter(n=>!n.deleted&&n.archived).length,trash:own.filter(n=>n.deleted).length};
  $('navLibrary').innerHTML=scopes.map(([id,t,ic])=>`<button class="nav-item ${section===id?'active':''}" data-section="${id}"><span class="ico" data-icon="${ic}"></span><span class="label">${t}</span><span class="count">${counts[id]}</span></button>`).join('');const map=new Map();for(let n of own.filter(n=>!n.deleted&&!n.archived))for(let t of tags(n))map.set(t,(map.get(t)||0)+1);$('navTags').innerHTML=[...map].sort((a,b)=>a[0].localeCompare(b[0])).map(([t,c])=>`<button class="nav-item ${section==='tag:'+t?'active':''}" data-section="tag:${escapeHtml(t)}"><span class="tag-dot"></span><span class="label">${escapeHtml(t)}</span><span class="count">${c}</span></button>`).join('')||'<div class="nav-label" style="letter-spacing:0;text-transform:none">Sem tags ainda</div>';const folders=new Map();for(let n of notes)if(n.src&&!n.deleted){let f=folders.get(n.src.folder)||{name:n.src.name,count:0};f.count++;folders.set(n.src.folder,f)}$('navFolders').innerHTML=folders.size?'<div class="nav-label" style="margin-top:16px">Pastas</div>'+[...folders].sort((a,b)=>a[1].name.localeCompare(b[1].name,'pt-BR')).map(([id,f])=>`<button class="nav-item ${section==='folder:'+id?'active':''}" data-section="folder:${escapeHtml(id)}"><span class="ico" data-icon="folder"></span><span class="label">${escapeHtml(f.name)}</span><span class="count">${f.count}</span></button>`).join(''):'';icons()}
-function renderList(){let a=filtered();$('listTitle').textContent=sectionTitle();$('listMeta').textContent=a.length+' '+(a.length===1?'nota':'notas');$('noteList').innerHTML=a.map(n=>`<button class="note-card ${n.id===activeId?'selected':''}" data-id="${escapeHtml(n.id)}"><div class="note-title">${escapeHtml(title(n))}</div><div class="note-preview">${escapeHtml(preview(n))}</div><div class="note-date">${n.pinned?'<span class="pin-dot">◆</span>':''}<span>${shortDate(n.updatedAt)}</span>${n.archived?'<span>· Arquivada</span>':''}</div></button>`).join('')||'<div class="empty-list"><strong>Nenhuma nota por aqui</strong>Crie uma nota ou altere a busca.</div>'}
+function renderList(){let a=filtered();$('listTitle').textContent=sectionTitle();$('listMeta').textContent=a.length+' '+(a.length===1?'nota':'notas');$('noteList').innerHTML=a.map(n=>`<div class="note-row">${n.src?'':`<button class="note-del" data-del="${escapeHtml(n.id)}">${n.deleted?'Excluir':'Apagar'}</button>`}<button class="note-card ${n.id===activeId?'selected':''}" data-id="${escapeHtml(n.id)}"><div class="note-title">${escapeHtml(title(n))}</div><div class="note-preview">${escapeHtml(preview(n))}</div><div class="note-date">${n.pinned?'<span class="pin-dot">◆</span>':''}<span>${shortDate(n.updatedAt)}</span>${n.archived?'<span>· Arquivada</span>':''}</div></button></div>`).join('')||'<div class="empty-list"><strong>Nenhuma nota por aqui</strong>Crie uma nota ou altere a busca.</div>'}
 // Title for file notes: the file name, unless the text already opens with that same H1.
 // The note's title line: the first non-empty line when it is an H1 (for a file note, only when it matches the file name).
 function titleLine(){const n=findNote();if(!n)return null;const l=lineData.find(x=>x.raw.trim());if(!l||l.info.type!=='heading'||l.info.level!==1)return null;if(n.src&&normalizeWikiName(plain(l.info.body))!==normalizeWikiName(title(n)))return null;return l}
@@ -1158,7 +1173,19 @@ document.querySelectorAll('.outline-tabs button').forEach(b=>b.addEventListener(
 $('outlineContent').addEventListener('click',e=>{let btn=e.target.closest('button');if(!btn)return;if(btn.dataset.line!=null)jumpToLine(+btn.dataset.line);if(btn.dataset.note)choose(btn.dataset.note)});
 $('wikiSuggest').addEventListener('mousedown',e=>e.preventDefault());
 $('wikiSuggest').addEventListener('click',e=>{let b=e.target.closest('[data-suggest]');if(b)acceptWikiCompletion(+b.dataset.suggest)});
-$('noteList').addEventListener('click',e=>{let a=e.target.closest('[data-id]');if(a)choose(a.dataset.id)});
+$('noteList').addEventListener('click',e=>{let d=e.target.closest('[data-del]');if(d){closeSwipe();deleteFromList(d.dataset.del);return}if(swipeClickGuard)return;if(openRow){closeSwipe();return}let a=e.target.closest('[data-id]');if(a)choose(a.dataset.id)});
+// Swipe left on a note (touch) to reveal its delete button, as in Mail.
+let openRow=null,swipe=null,swipeClickGuard=false;const SWIPE_W=88;
+function closeSwipe(){openRow?.classList.remove('open');openRow=null}
+$('noteList').addEventListener('touchstart',e=>{const row=e.target.closest('.note-row');if(e.touches.length!==1||!row?.querySelector('.note-del')){swipe=null;return}if(openRow&&openRow!==row)closeSwipe();const t=e.touches[0];swipe={row,x:t.clientX,y:t.clientY,dir:null,base:row.classList.contains('open')?-SWIPE_W:0,off:0}},{passive:true});
+$('noteList').addEventListener('touchmove',e=>{if(!swipe)return;const t=e.touches[0],dx=t.clientX-swipe.x,dy=t.clientY-swipe.y;if(!swipe.dir){if(Math.abs(dx)<8&&Math.abs(dy)<8)return;swipe.dir=Math.abs(dx)>Math.abs(dy)?'h':'v';if(swipe.dir==='h')swipe.row.classList.add('swiping')}if(swipe.dir!=='h')return;e.preventDefault();swipe.off=Math.min(0,Math.max(-SWIPE_W*1.5,swipe.base+dx));swipe.row.querySelector('.note-card').style.transform=`translateX(${swipe.off}px)`},{passive:false});
+function endSwipe(){if(!swipe)return;const s=swipe;swipe=null;if(s.dir!=='h')return;s.row.querySelector('.note-card').style.transform='';s.row.classList.remove('swiping');if(s.off<-SWIPE_W/2){s.row.classList.add('open');openRow=s.row}else if(openRow===s.row)closeSwipe();swipeClickGuard=true;setTimeout(()=>{swipeClickGuard=false},350)}
+$('noteList').addEventListener('touchend',endSwipe);$('noteList').addEventListener('touchcancel',endSwipe);
+// Delete any note from the list, with the same rules as the menu, without opening it.
+function deleteFromList(id){const n=notes.find(x=>x.id===id);if(!n)return;if(n.src){toast('Arquivos de pasta só podem ser apagados no Mac.');return}if(id===activeId)flush();if(n.deleted){if(!confirm('Excluir esta nota definitivamente?'))return;notes=notes.filter(x=>x.id!==id);window.__notesBridge?.markPurged(id)}else{n.deleted=true;toast('Nota enviada à lixeira')}persist();renderNav();if(id===activeId){const showing=app.classList.contains('show-editor');const f=filtered();choose(f[0]?.id||null);app.classList.toggle('show-editor',showing&&innerWidth>=611)}else renderList()}
+// iOS Safari ignores user-scalable=no: block pinch zoom here.
+for(const ev of ['gesturestart','gesturechange'])document.addEventListener(ev,e=>e.preventDefault(),{passive:false});
+document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
 $('nav').addEventListener('click',e=>{let a=e.target.closest('[data-section]');if(a)changeSection(a.dataset.section)});
 document.querySelectorAll('[data-action="new"]').forEach(b=>b.addEventListener('click',newNote));
 $('search').addEventListener('input',e=>{query=e.target.value;renderList()});$('search').addEventListener('keydown',e=>{if(e.key==='Enter'){let first=filtered()[0];if(first)choose(first.id)}});
