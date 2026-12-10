@@ -12,7 +12,7 @@ function makeDisk(world, initial = {}) {
   const files = new Map();
   const dirs = new Set([ROOT]);
   const links = new Map(); // symlinked folder -> its target
-  const disk = { files, dirs, links, fail: null, writes: 0 };
+  const disk = { files, dirs, links, fail: null, writes: 0, renames: 0 };
   const err = code => Object.assign(new Error(code), { code });
   const real = p => { for (const [from, to] of links) if (p === from || p.startsWith(from + '/')) return to + p.slice(from.length); return p; };
   const isDir = p => dirs.has(p) || [...files.keys()].some(f => f.startsWith(p + '/'));
@@ -29,6 +29,13 @@ function makeDisk(world, initial = {}) {
     stat(abs) { const f = files.get(real(abs)); return f ? { mtimeMs: f.mtimeMs, birthtimeMs: f.birthtimeMs } : null; },
     write(abs, text) { disk.writes++; put(real(abs), text); },
     create(abs, text) { const r = real(abs); if (files.has(r)) return false; disk.writes++; put(r, text); return true; },
+    rename(from, to) {
+      const a = real(from), b = real(to);
+      if (!files.has(a)) throw err('ENOENT');
+      if (files.has(b) && b !== a) return false;
+      const f = files.get(a); files.delete(a); files.set(b, f); disk.renames++;
+      return true;
+    },
   };
   // What the user does on the Mac (another editor, Finder).
   disk.edit = (rel, text) => put(ROOT + '/' + rel, text);
@@ -71,6 +78,13 @@ const byPath = (dev, path) => fileNotes(dev).find(n => n.src.path === path);
 function phoneCreateFile(phone, id, path, md) {
   phone.notes.unshift({ id, md, src: { folder: 'lore', name: 'Lore', path }, pinned: false, archived: false, deleted: false, createdAt: stamp(), updatedAt: stamp() });
   phone.engine.schedule();
+}
+function phoneRename(phone, path, to, md) {
+  const i = phone.notes.findIndex(n => n.src?.path === path);
+  const n = phone.notes[i];
+  phone.notes[i] = { ...n, md: md ?? n.md, src: { ...n.src, path: to }, updatedAt: stamp() };
+  phone.engine.schedule();
+  return n.id;
 }
 function assertFilesMatch(w, mac, phone) {
   const fromDisk = Object.fromEntries([...mac.sync.notes.values()].map(n => [n.src.path, n.md]));
@@ -142,6 +156,57 @@ test('unsafe paths from the server are never written', async () => {
   await w.settle();
   assert.deepEqual(disk.paths(), before);
   assert.ok(![...disk.files.keys()].some(p => p.startsWith('/Outro')));
+});
+
+test('a new name from the phone renames the file on the Mac, keeping its text and identity', async () => {
+  const { w, disk, mac, phone } = await setup();
+  const id = phoneRename(phone, 'Mundos.md', 'Planetas.md');
+  await w.settle();
+  assert.equal(disk.text('Mundos.md'), undefined, 'old name is gone');
+  assert.equal(disk.text('Planetas.md'), '# Mundos\nTerra', 'text moved with the file');
+  assert.equal(disk.renames, 1);
+  assert.equal(mac.sync.notes.get(id).src.path, 'Planetas.md');
+  assert.equal(fileNotes(phone).length, 2, 'no duplicate note');
+
+  // Rescanning neither deletes nor recreates it; edits keep flowing to the new file.
+  await w.advance(4000); mac.scan(); await w.settle();
+  assert.equal(byPath(phone, 'Planetas.md').id, id);
+  phone.edit(id, '# Mundos\nTerra e céu');
+  await w.settle();
+  assert.equal(disk.text('Planetas.md'), '# Mundos\nTerra e céu');
+  disk.edit('Planetas.md', 'editado no Mac');
+  mac.scan(); await w.settle();
+  assert.equal(byPath(phone, 'Planetas.md').md, 'editado no Mac');
+  assertFilesMatch(w, mac, phone);
+});
+
+test('a rename and an edit made together both reach the file; subfolders stay put', async () => {
+  const { w, disk, mac, phone } = await setup();
+  phoneRename(phone, 'sub/Heróis.md', 'sub/Vilões.md', 'Jafar');
+  await w.settle();
+  assert.equal(disk.text('sub/Heróis.md'), undefined);
+  assert.equal(disk.text('sub/Vilões.md'), 'Jafar');
+  assertFilesMatch(w, mac, phone);
+});
+
+test('a rename onto an existing file is refused: both files stay and the phone gets the old name back', async () => {
+  const { w, disk, mac, phone } = await setup({ 'Mundos.md': 'mundos', 'Planetas.md': 'planetas' });
+  const id = phoneRename(phone, 'Mundos.md', 'Planetas.md');
+  await w.settle();
+  assert.equal(disk.text('Mundos.md'), 'mundos');
+  assert.equal(disk.text('Planetas.md'), 'planetas');
+  assert.equal(disk.renames, 0);
+  assert.equal(phone.notes.find(n => n.id === id).src.path, 'Mundos.md', 'the phone learns the name was kept');
+  assertFilesMatch(w, mac, phone);
+});
+
+test('a rename to an unsafe path is never applied', async () => {
+  const { w, disk, mac, phone } = await setup();
+  const before = disk.paths();
+  phoneRename(phone, 'Mundos.md', '../fora.md');
+  await w.settle();
+  assert.deepEqual(disk.paths(), before);
+  assert.equal(disk.renames, 0);
 });
 
 test('a file deleted on the Mac disappears from the phone after the grace period', async () => {

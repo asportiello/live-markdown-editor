@@ -39,6 +39,18 @@ export const nodeFs = {
     fs.renameSync(tmp, abs);
   },
 
+  // Move without replacing another file. A change of case only (the same file
+  // on a case-insensitive disk) is allowed.
+  rename(from, to) {
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    let same = false;
+    try { same = fs.realpathSync.native(to) === fs.realpathSync.native(from); }
+    catch (e) { if (e.code !== 'ENOENT') throw e; }
+    if (!same && fs.existsSync(to)) return false;
+    fs.renameSync(from, to);
+    return true;
+  },
+
   create(abs, text) {
     fs.mkdirSync(path.dirname(abs), { recursive: true });
     try { fs.writeFileSync(abs, text, { flag: 'wx' }); return true; }

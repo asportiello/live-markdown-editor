@@ -5,9 +5,10 @@
 // interface, so the tests can run it against an in-memory disk.
 //
 // Rules that protect the files:
-// - Nothing that comes from the server deletes or renames a file. Remote
-//   tombstones are refused by the engine (keepTombstoned) and removals are
-//   ignored here.
+// - Nothing that comes from the server deletes a file. Remote tombstones are
+//   refused by the engine (keepTombstoned) and removals are ignored here.
+// - A new name from the app moves the file (rename), never over another
+//   file: if the name is taken, the file keeps its name and the app learns it.
 // - A tracked file that is missing becomes a deletion only if its folder was
 //   listed successfully, the folder is not suddenly empty, and the file is
 //   still missing after a grace period. Any listing error deletes nothing.
@@ -26,6 +27,7 @@
 //   stat(abs) -> { mtimeMs, birthtimeMs } | null
 //   write(abs, text)   atomic replace, creates parent folders
 //   create(abs, text) -> boolean   exclusive create (false if it exists)
+//   rename(from, to) -> boolean    move, false if `to` is another existing file
 
 import { conflictPath, hashString } from './engine.js';
 
@@ -124,6 +126,27 @@ export function createFolderSync({
     }
   }
 
+  // Rename a tracked file to `rel` (a name chosen in the app). Never replaces
+  // another file. Returns true when the file now lives at `rel`.
+  function move(folder, cur, rel) {
+    const root = rootOf(folder);
+    if (!root || !disk.has(cur.id)) return false;
+    const owner = trackedPaths(folder.id).get(rel);
+    if (owner && owner !== cur.id) { log(`renomear recusado, já existe: ${rel}`); return false; }
+    const to = root + '/' + rel;
+    if (!inside(root, to)) { log(`caminho fora da pasta recusado: ${rel}`); return false; }
+    try {
+      if (!fs.rename(root + '/' + cur.src.path, to)) { log(`renomear recusado, já existe: ${rel}`); return false; }
+    } catch (e) {
+      log(`falha ao renomear ${cur.src.path}: ${e.code || e.message}`);
+      return false;
+    }
+    notes.set(cur.id, { ...cur, src: { ...cur.src, path: rel } });
+    missing.delete(cur.id);
+    log(`renomeado: ${cur.src.path} → ${rel}`);
+    return true;
+  }
+
   function flushPending() {
     for (const id of [...pending]) {
       const note = notes.get(id);
@@ -214,21 +237,26 @@ export function createFolderSync({
       missing.delete(u.id);
       const cur = notes.get(u.id);
       if (cur) {
-        // Paths never move remotely: the file stays where it is.
-        const next = { ...u, src: { ...u.src, path: cur.src.path } };
+        // A new name from the app renames the file; if that is refused, the
+        // file keeps its path and this version (with that path) goes back.
+        let path = cur.src.path;
+        const want = safeRel(u.src.path);
+        if (want && want !== path && move(folder, cur, want)) path = want;
+        const next = { ...u, src: { ...u.src, path } };
         const root = rootOf(folder);
-        const onDisk = root && disk.has(u.id) ? fs.read(root + '/' + cur.src.path) : null;
+        const onDisk = root && disk.has(u.id) ? fs.read(root + '/' + path) : null;
         if (onDisk !== null && onDisk !== disk.get(u.id)) {
           // Edited here and not scanned yet: the file stays, the remote text
           // gets its own "(conflito)" file.
-          notes.set(u.id, { ...cur, md: onDisk, updatedAt: now() });
+          notes.set(u.id, { ...cur, src: { ...cur.src, path }, md: onDisk, updatedAt: now() });
           disk.set(u.id, onDisk);
-          const copy = { ...next, id: newId(), src: { ...next.src, path: conflictPath(cur.src.path) }, updatedAt: now() };
+          const copy = { ...next, id: newId(), src: { ...next.src, path: conflictPath(path) }, updatedAt: now() };
           notes.set(copy.id, copy); known.add(copy.id);
           if (!place(copy)) pending.add(copy.id);
-          log(`conflito: ${cur.src.path}`);
+          log(`conflito: ${path}`);
           continue;
         }
+        if (path !== u.src.path) next.updatedAt = now();
         notes.set(u.id, next);
         if (place(next)) pending.delete(u.id); else pending.add(u.id);
         continue;

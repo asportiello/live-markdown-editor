@@ -21,7 +21,8 @@ Depois de usar `add` numa nova pasta, rode `install` de novo para reiniciar o se
 
 - **Editar:** uma edição feita no Mac (VS Code, Obsidian, qualquer editor) ou no app chega ao outro lado em poucos segundos.
 - **Criar no iPhone:** um arquivo criado no iPhone vira um arquivo novo na pasta. Se já existir um com o mesmo nome, o novo recebe o nome `Nome 2.md`.
-- **Excluir e renomear:** só no Mac. Um arquivo apagado no Mac some do app depois de alguns segundos. Nada vindo do app apaga ou renomeia arquivos.
+- **Renomear:** no Mac ou no app. No app, edite o título da nota (ou use Renomear no menu ⋯): o arquivo é renomeado na mesma pasta. Se já existir um arquivo com o novo nome, nada é sobrescrito: o arquivo mantém o nome antigo e o app volta a mostrá-lo.
+- **Excluir:** só no Mac. Um arquivo apagado no Mac some do app depois de alguns segundos. Nada vindo do app apaga arquivos.
 - **Conflito:** quando o mesmo arquivo é editado nos dois lados ao mesmo tempo, as duas versões ficam guardadas. Uma delas vai para `Nome (conflito).md`.
 - **Pasta inacessível ou vazia:** se a pasta não puder ser lida ou aparecer vazia de repente (disco desconectado, pasta movida), nada é apagado.
 - **Arquivos ignorados:** pastas e arquivos que começam com ponto (como `.obsidian` e `.git`) e `node_modules`.
