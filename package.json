@@ -1,0 +1,15 @@
+{
+  "name": "live-markdown-editor",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --format=esm --minify --target=es2020 --legal-comments=none --outfile=sync.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "firebase": "13.5.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

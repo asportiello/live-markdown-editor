@@ -264,7 +264,7 @@ function openWiki(raw){let target=wikiTarget(raw),sectionPart=wikiSection(raw);i
  if(note.id!==activeId){section='all';query='';$('search').value='';renderNav();choose(note.id)}
  if(sectionPart)requestAnimationFrame(()=>jumpToSection(sectionPart));else $('paperScroll').scrollTop=0;
 }
-function persist(){try{localStorage.setItem(key,JSON.stringify(notes));return true}catch(e){$('saveState').textContent='Falha ao salvar';return false}}
+function persist(){try{localStorage.setItem(key,JSON.stringify(notes));window.__notesBridge?.onPersist?.();return true}catch(e){$('saveState').textContent='Falha ao salvar';return false}}
 function toast(s){let a=$('toast');a.textContent=s;a.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>a.classList.remove('show'),2300)}
 function tags(n){return [...new Set([...((n?.md||'').matchAll(/(?:^|\s)#([\p{L}\p{N}][\p{L}\p{N}_\/-]*)/gu))].map(m=>m[1].toLowerCase()))]}
 function plain(s){return s.replace(/^\s{0,3}#{1,6}\s+/,'').replace(/^\s*(?:[-+*]|\d+[.)]|\[-\])\s+(?:\[[ xX]\]\s*)?/,'').replace(/\*\*|__|~~|==|`|\*/g,'').replace(/\[([^\]]+)\]\([^)]+\)/g,'$1').trim()}
@@ -1061,6 +1061,16 @@ document.addEventListener('keydown',e=>{let mod=e.metaKey||e.ctrlKey;if(mod&&e.k
 window.addEventListener('beforeunload',()=>{if(genPending.size)commitGen([...genPending.keys()],false);flush()});
 try{if(localStorage.getItem(key)==null)persist();if(localStorage.getItem(key+'-theme')==null&&localStorage.getItem(legacyKey+'-theme')!=null)localStorage.setItem(key+'-theme',localStorage.getItem(legacyKey+'-theme'));document.body.classList.toggle('dark',localStorage.getItem(key+'-theme')==='dark')}catch{}
 icons();renderNav();choose(activeId);if(innerWidth<611)app.classList.remove('show-editor');
+// Sync bridge: sync.js reads the notes through it and applies changes made on other devices.
+window.__notesBridge={onPersist:null,newId:uid,seedMd:Object.fromEntries(seed.map(n=>[n.id,n.md])),getNotes:()=>notes,
+ apply({upserts=[],removals=[]}){if(!upserts.length&&!removals.length)return;const before=findNote(),focused=document.activeElement===ed,sel=focused?selectionOffsets():selectionState;
+  for(const u of upserts){const i=notes.findIndex(n=>n.id===u.id);if(i>=0)notes[i]=u;else notes.unshift(u)}
+  if(removals.length){const gone=new Set(removals);notes=notes.filter(n=>!gone.has(n.id))}
+  persist();renderNav();renderList();const cur=findNote();
+  if(!cur){if(before){const showing=app.classList.contains('show-editor');choose(filtered()[0]?.id||null);app.classList.toggle('show-editor',showing)}return}
+  // The open note changed elsewhere: replace the editor text too, or the next flush() would write the old text back.
+  if(cur.md!==doc){doc=cur.md;history=[];redo=[];const L=doc.length;renderEditor(Math.min(sel.anchor,L),Math.min(sel.focus,L),focused)}
+  renderChrome()}};
 // Noninteractive test hooks: read-only state for automated verification.
 window.__mdDebug={get markdown(){return doc},get lines(){return lineData.map(l=>({start:l.start,type:l.info.type,level:l.info.level,indent:l.info.indent,raw:l.raw}))},select(a,b=a){setSelection(a,b,true)},renderOutline,tableChange,tableNav,insertTable,insertFootnote,openWiki,renameCurrent,get notes(){return notes.map(n=>({id:n.id,title:title(n),generatedFrom:n.generatedFrom||null,md:n.md}))},get genPending(){return [...genPending]}};
 })();
@@ -1069,5 +1079,6 @@ window.__mdDebug={get markdown(){return doc},get lines(){return lineData.map(l=>
 if('serviceWorker' in navigator&&location.protocol!=='file:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 </script>
+<script type="module" src="sync.js"></script>
 </body>
 </html>
