@@ -180,6 +180,8 @@ body .editor .kind-highlight.hl-purple>.md-token-body{background:rgba(150,82,240
 .editor .table-line.table-head .md-table-cell{font-weight:760;background:var(--panel2)}
 .editor .table-line:not(.table-head) .md-table-cell{border-bottom:1px solid var(--line)}
 .editor .table-line .md-table-pipe{display:none}
+/* The spaces around a cell's text stay in the source but take no width, so wrapped text lines up. */
+.editor .table-line .md-cell-pad{font-size:0}
 .editor .table-line.table-separator{height:2px;min-height:2px;margin:0;opacity:0;overflow:hidden}
 .editor .table-line.table-separator .md-content{height:1px;overflow:hidden}
 .editor .md-line.md-folded{display:none!important}
@@ -417,7 +419,8 @@ function tableParts(raw){if(!raw.includes('|'))return null;const cells=[];let cu
  let values=segments.filter((_,i)=>i%2===0);let begin=raw.startsWith('|')?1:0,end=raw.endsWith('|')?values.length-1:values.length;return{segments,values:values.slice(begin,end),count:Math.max(1,end-begin)};}
 function looksLikeTableSeparator(raw){let t=tableParts(raw);return t&&t.count>0&&t.values.every(v=>/^\s*:?-{3,}:?\s*$/.test(v))}
 function isTableBody(raw){let t=tableParts(raw);return !!(t&&t.count>=2)}
-function renderTableCells(parent,raw){let parts=tableParts(raw);if(!parts){parent.textContent=raw;return}for(let i=0;i<parts.segments.length;i++){let part=parts.segments[i];if(i%2)parent.appendChild(mk('span','md-table-pipe',part));else{let c=mk('span','md-table-cell',part);if((i===0&&raw.startsWith('|'))||(i===parts.segments.length-1&&raw.endsWith('|')))c.classList.add('md-table-empty');parent.appendChild(c)}}}
+// Cells go through the inline renderer (bold, links, tags...) at their offset in the line, so carets map as elsewhere.
+function renderTableCells(parent,raw,base,sel){let parts=tableParts(raw);if(!parts){parent.textContent=raw;return}let pos=0;for(let i=0;i<parts.segments.length;i++){let part=parts.segments[i],at=pos;pos+=part.length;if(i%2)parent.appendChild(mk('span','md-table-pipe',part));else{let c=mk('span','md-table-cell'),lead=part.match(/^[ \t]*/)[0];if(lead===part&&part)lead=part.slice(0,1);let trail=part.slice(lead.length).match(/[ \t]*$/)[0],core=part.slice(lead.length,part.length-trail.length);c.dataset.from=base+at;c.dataset.to=base+pos;c.dataset.coreStart=base+at+lead.length;c.dataset.coreEnd=base+at+lead.length+core.length;if(lead)c.appendChild(mk('span','md-cell-pad',lead));inlineToDOM(c,core,base+at+lead.length,sel);if(trail)c.appendChild(mk('span','md-cell-pad',trail));if((i===0&&raw.startsWith('|'))||(i===parts.segments.length-1&&raw.endsWith('|')))c.classList.add('md-table-empty');parent.appendChild(c)}}}
 function inlineToDOM(parent,source,base,sel,depth=0){let buf='',bufBase=0;
  function emit(){if(buf){parent.appendChild(document.createTextNode(buf));buf=''}}
  function token(kind,open,body,close,offset,recursive=true){emit();let wrap=mk('span','md-token kind-'+kind);wrap.dataset.from=offset;wrap.dataset.bodyStart=offset+open.length;wrap.dataset.bodyEnd=offset+open.length+body.length;wrap.dataset.to=offset+open.length+body.length+close.length;let revealing= (sel.anchor>offset&&sel.anchor<offset+open.length+body.length+close.length)||(sel.focus>offset&&sel.focus<offset+open.length+body.length+close.length)||(sel.anchor!==sel.focus&&Math.min(sel.anchor,sel.focus)<offset+open.length+body.length+close.length&&Math.max(sel.anchor,sel.focus)>offset);if(revealing)wrap.classList.add('md-open');wrap.appendChild(marker(open));let mid=mk('span','md-token-body');if(recursive&&depth<6)inlineToDOM(mid,body,offset+open.length,sel,depth+1);else mid.textContent=body;wrap.appendChild(mid);wrap.appendChild(marker(close));parent.appendChild(wrap)}
@@ -459,7 +462,7 @@ function renderEditor(a=selectionState.anchor,b=selectionState.focus,focus=false
   }else p.textContent=info.prefix;
   line.appendChild(p);
 }
- let content=mk('span','md-content');if(info.type==='divider'&&!isActive)line.classList.add('rule-hidden');if(info.type==='table')renderTableCells(content,info.body);else if(info.type==='math-block')renderBasicMath(content,info.body);else if(info.type==='code')renderCodeText(content,info.body,codeLang);else if(info.type==='fence'||info.type==='yaml'||info.type==='math-fence')content.appendChild(document.createTextNode(info.body));else inlineToDOM(content,info.body,offset+info.prefix.length,{anchor:a,focus:b});line.appendChild(content);if(raw==='')content.appendChild(document.createElement('br'));
+ let content=mk('span','md-content');if(info.type==='divider'&&!isActive)line.classList.add('rule-hidden');if(info.type==='table')renderTableCells(content,info.body,offset,{anchor:a,focus:b});else if(info.type==='math-block')renderBasicMath(content,info.body);else if(info.type==='code')renderCodeText(content,info.body,codeLang);else if(info.type==='fence'||info.type==='yaml'||info.type==='math-fence')content.appendChild(document.createTextNode(info.body));else inlineToDOM(content,info.body,offset+info.prefix.length,{anchor:a,focus:b});line.appendChild(content);if(raw==='')content.appendChild(document.createElement('br'));
  if(info.type==='fence'&&info.language){let badge=mk('span','code-language');badge.setAttribute('data-lang',info.language);line.appendChild(badge)}
  if(info.type==='heading'||(['bullet','ordered','task'].includes(info.type)&&i+1<lines.length&&['bullet','ordered','task'].includes(blockInfo(lines[i+1],false).type)&&blockInfo(lines[i+1],false).indent>info.indent)){let btn=mk('button','fold-handle');btn.type='button';btn.contentEditable='false';btn.setAttribute('data-fold',String(i));btn.title='Recolher ou expandir';btn.tabIndex=-1;line.insertBefore(btn,line.firstChild);if(info.type!=='heading')line.classList.add('foldable-list')}
  
@@ -1129,6 +1132,8 @@ ed.addEventListener('cut',e=>{let s=selectionOffsets(),a=Math.min(s.anchor,s.foc
 ed.addEventListener('mousedown',()=>{verticalGoalX=null;pointerDown=true});document.addEventListener('mouseup',()=>{pointerDown=false;if(document.activeElement===ed)requestAnimationFrame(()=>{updateReveal();wikiCompletion()})});
 ed.addEventListener('keyup',e=>{if(!['Shift','Control','Meta','Alt'].includes(e.key))requestAnimationFrame(updateReveal)});
 ed.addEventListener('click',e=>{
+ // A click on a cell's padding spaces puts the caret at its text (an empty cell: between its spaces).
+ if(!readMode){const s=selectionOffsets();if(s.anchor===s.focus){const c=[...ed.querySelectorAll('.md-table-cell')].find(c=>s.anchor>=+c.dataset.from&&s.anchor<=+c.dataset.to);if(c){const p=Math.min(Math.max(s.anchor,+c.dataset.coreStart),+c.dataset.coreEnd);if(p!==s.anchor)setSelection(p)}}}
  // Reading mode: a plain click opens a Markdown link (its URL is in the closing marker "](url)").
  if(readMode){const lk=e.target.closest('.kind-link');const u=lk&&(lk.lastElementChild?.textContent||'').match(/^\]\((\S+)\)$/);if(u){e.preventDefault();window.open(u[1],'_blank','noopener');return}}
  let folding=e.target.closest('[data-fold]');if(folding){e.preventDefault();e.stopPropagation();toggleFold(+folding.dataset.fold);return}
