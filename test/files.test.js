@@ -247,3 +247,40 @@ test('paths', () => {
   assert.equal(safeRel('Heróis.md'.normalize('NFD')), 'Heróis.md'.normalize('NFC'));
   for (const bad of ['../x.md', '/abs.md', 'a//b.md', '.hidden.md', 'a/.git/x.md', 'x.txt', 'node_modules/a.md', 'a\\b.md', '']) assert.equal(safeRel(bad), null, bad);
 });
+
+test('a device upgraded from key-order hashes neither retries forever nor loses its pending edit', async () => {
+  const { w, disk, mac, phone } = await setup();
+  // The phone as the old version left it: bases of file notes in the old,
+  // key-order-dependent format, and an edit still waiting to be pushed.
+  phone.engine.stop();
+  const saved = phone.store.load();
+  const fileIds = fileNotes(phone).map(n => n.id);
+  const legacy = { base: { ...saved.base }, rev: saved.rev };
+  for (const id of fileIds) legacy.base[id] = 'legacy-' + id;
+  phone.store.save(legacy);
+  const n = byPath(phone, 'Mundos.md');
+  n.md = '# Mundos\nTerra (editado antes de atualizar)'; n.updatedAt = stamp();
+
+  const commits = w.commits;
+  phone.start();
+  await w.settle();
+  assert.ok(w.commits - commits < 10, `bounded retries (${w.commits - commits} commits)`);
+  const onDisk = [...disk.files.values()].map(f => f.text);
+  assert.ok(onDisk.includes('# Mundos\nTerra (editado antes de atualizar)'), 'the pending edit reached the Mac');
+  assert.equal(phone.notes.filter(x => !x.src).length, 2, 'personal notes untouched (no conflict copies)');
+  assertFilesMatch(w, mac, phone);
+});
+
+test('documents whose stored _h is in the old format still accept edits', async () => {
+  const { w, disk, mac, phone } = await setup();
+  for (const [id, data] of w.server) if (data.src) w.server.set(id, { ...data, _h: 'old-format-' + id });
+  const commits = w.commits;
+  phone.edit(byPath(phone, 'Mundos.md').id, '# Mundos\nTerra nova');
+  disk.edit('sub/Heróis.md', 'Aladim editado no Mac');
+  mac.scan();
+  await w.settle();
+  assert.equal(disk.text('Mundos.md'), '# Mundos\nTerra nova');
+  assert.equal(byPath(phone, 'sub/Heróis.md').md, 'Aladim editado no Mac');
+  assert.ok(w.commits - commits < 6, `bounded commits (${w.commits - commits})`);
+  assertFilesMatch(w, mac, phone);
+});

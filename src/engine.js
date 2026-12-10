@@ -19,14 +19,25 @@
 export const PURGED = 'purged';
 const isMeta = k => k.startsWith('_');
 
+// Stable text of a note: keys sorted at every level, because Firestore hands
+// back map fields (like src) in any key order.
 export function canonical(note) {
   const o = {};
   for (const k of Object.keys(note).sort()) {
     if (isMeta(k) || note[k] === undefined) continue;
-    o[k] = note[k];
+    o[k] = sortKeys(note[k]);
   }
   return JSON.stringify(o);
 }
+function sortKeys(v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return v;
+  const o = {};
+  for (const k of Object.keys(v).sort()) if (v[k] !== undefined) o[k] = sortKeys(v[k]);
+  return o;
+}
+// Hash of a server document's data, the way the transports compare versions.
+export const hashData = (id, data) => data._purged ? PURGED : hashNote(fromDoc(id, data));
+
 
 // cyrb53: small, fast 53-bit string hash.
 function cyrb53(str) {

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createEngine, canonical, fromDoc } from '../src/engine.js';
+import { createEngine, canonical, fromDoc, hashData } from '../src/engine.js';
 
 // ---------- in-memory world: one server, several devices, manual clock ----------
 
@@ -35,6 +35,17 @@ export function makeWorld() {
     broadcast(id) { for (const d of devices) d.deliver([id]); },
   };
   return world;
+}
+
+// Firestore does not keep the key order of map fields: hand out nested
+// objects with their keys in a different order than they were written.
+let shuffleTurn = 0;
+function shuffled(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+  const keys = Object.keys(value);
+  const k = keys.length ? ++shuffleTurn % keys.length : 0;
+  const order = [...keys.slice(k), ...keys.slice(0, k)].reverse();
+  return Object.fromEntries(order.map(key => [key, shuffled(value[key])]));
 }
 
 let idCounter = 0;
@@ -90,7 +101,7 @@ export function makeDevice(world, name, notes, opts = {}) {
           if (!dev.online) return reject(Object.assign(new Error('offline'), { code: 'unavailable' }));
           world.commits++;
           const cur = world.server.get(id);
-          const curH = cur ? cur._h : undefined;
+          const curH = cur ? hashData(id, cur) : undefined;   // as src/firestore.js does
           if (curH !== undefined && curH !== expected && curH !== h) return resolve({ ok: false });
           const r = (cur ? cur._rev : 0) + 1;
           world.server.set(id, { ...data, _h: h, _rev: r });
@@ -103,7 +114,7 @@ export function makeDevice(world, name, notes, opts = {}) {
 
   const snapshot = ids => ids.filter(id => world.server.has(id)).map(id => {
     const data = world.server.get(id);
-    return data._purged ? { id, rev: data._rev, purged: true } : { id, rev: data._rev, purged: false, note: fromDoc(id, data) };
+    return data._purged ? { id, rev: data._rev, purged: true } : { id, rev: data._rev, purged: false, note: shuffled(fromDoc(id, data)) };
   }).filter(d => accepts(d));
   dev.deliver = ids => {
     if (!listener) return;

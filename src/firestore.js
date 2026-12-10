@@ -3,7 +3,7 @@
 import {
   collection, doc, onSnapshot, query, where, runTransaction, serverTimestamp,
 } from 'firebase/firestore';
-import { fromDoc } from './engine.js';
+import { fromDoc, hashData } from './engine.js';
 
 // Public web config: access is controlled by the Firestore security rules.
 export const firebaseConfig = {
@@ -43,7 +43,10 @@ export function firestoreTransport(db, uid, { folders, accepts = () => true } = 
       return runTransaction(db, async tx => {
         const snap = await tx.get(ref);
         const cur = snap.exists() ? snap.data() : null;
-        if (cur && cur._h !== undefined && cur._h !== expected && cur._h !== hash) return { ok: false };
+        // Compare by the content's own hash, not the stored _h (older clients
+        // computed _h in a key-order-dependent way).
+        const curH = cur ? hashData(id, cur) : undefined;
+        if (cur && curH !== expected && curH !== hash) return { ok: false };
         const rev = ((cur && typeof cur._rev === 'number') ? cur._rev : 0) + 1;
         tx.set(ref, { ...data, _h: hash, _rev: rev, _srv: serverTimestamp() });
         return { ok: true, rev };
