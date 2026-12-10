@@ -117,6 +117,7 @@ const ERRORS = {
   'auth/weak-password': 'A senha precisa ter pelo menos 6 caracteres.',
   'auth/network-request-failed': 'Sem conexão com a internet.',
   'auth/too-many-requests': 'Muitas tentativas. Tente de novo em alguns minutos.',
+  'auth/admin-restricted-operation': 'O cadastro de novas contas está fechado. Use “Entrar” com a conta existente.',
 };
 const errorText = e => ERRORS[e && e.code] || 'Não foi possível concluir. ' + ((e && e.code) || '');
 
