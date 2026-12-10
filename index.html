@@ -142,12 +142,13 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 .note-list{min-height:0;overflow-y:auto;overscroll-behavior:contain}
 .paper-scroll{min-height:0;overflow-y:auto;overflow-x:hidden;scroll-behavior:auto;overscroll-behavior:contain}
 
-/* Delimiters reveal as overlays, NEVER participating in text width. */
+/* Closed delimiters sit as invisible overlays and take no width. Once revealed
+   they join the text flow, so the words move aside instead of being covered. */
 .editor .md-token{position:relative}
 .editor .md-token>.md-marker{position:absolute;display:inline!important;opacity:0;pointer-events:none;width:max-content;z-index:2;white-space:pre;line-height:inherit;top:0}
 .editor .md-token>.md-marker:first-child{right:100%;text-align:right}
 .editor .md-token>.md-marker:last-child{left:100%;text-align:left}
-.editor .md-token.md-open>.md-marker{opacity:.8;pointer-events:auto}
+.editor .md-token.md-open>.md-marker{opacity:.8;pointer-events:auto;position:static}
 .editor .md-token>.md-token-body{position:relative}
 
 /* Mobile editor must stay viewport-bound even with positioned overlays. */
