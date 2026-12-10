@@ -44,6 +44,8 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 .editor .md-line.heading-6{font-size:15px;font-weight:720;color:var(--muted);margin-top:12px}
 .editor .md-line .md-marker{display:none;user-select:text;white-space:pre;color:var(--accent);font:500 .85em ui-monospace,SFMono-Regular,Consolas,monospace;opacity:.77;vertical-align:baseline}
 .editor .md-line.md-active>.md-prefix{display:inline}
+/* The note's title line (first-line H1) never shows its '# ' or a fold arrow; it is edited as plain title text. */
+.editor .md-line.note-title>.md-prefix,.editor .md-line.note-title .fold-handle{display:none!important}
 .editor .md-token.md-open>.md-marker{display:inline}
 .editor .md-token .md-token-body{white-space:pre-wrap}
 .editor .kind-bold>.md-token-body{font-weight:780}
@@ -307,6 +309,9 @@ function renderNav(){const own=notes.filter(n=>!n.src);let counts={all:own.filte
  $('navLibrary').innerHTML=scopes.map(([id,t,ic])=>`<button class="nav-item ${section===id?'active':''}" data-section="${id}"><span class="ico" data-icon="${ic}"></span><span class="label">${t}</span><span class="count">${counts[id]}</span></button>`).join('');const map=new Map();for(let n of own.filter(n=>!n.deleted&&!n.archived))for(let t of tags(n))map.set(t,(map.get(t)||0)+1);$('navTags').innerHTML=[...map].sort((a,b)=>a[0].localeCompare(b[0])).map(([t,c])=>`<button class="nav-item ${section==='tag:'+t?'active':''}" data-section="tag:${escapeHtml(t)}"><span class="tag-dot"></span><span class="label">${escapeHtml(t)}</span><span class="count">${c}</span></button>`).join('')||'<div class="nav-label" style="letter-spacing:0;text-transform:none">Sem tags ainda</div>';const folders=new Map();for(let n of notes)if(n.src&&!n.deleted){let f=folders.get(n.src.folder)||{name:n.src.name,count:0};f.count++;folders.set(n.src.folder,f)}$('navFolders').innerHTML=folders.size?'<div class="nav-label" style="margin-top:16px">Pastas</div>'+[...folders].sort((a,b)=>a[1].name.localeCompare(b[1].name,'pt-BR')).map(([id,f])=>`<button class="nav-item ${section==='folder:'+id?'active':''}" data-section="folder:${escapeHtml(id)}"><span class="ico" data-icon="folder"></span><span class="label">${escapeHtml(f.name)}</span><span class="count">${f.count}</span></button>`).join(''):'';icons()}
 function renderList(){let a=filtered();$('listTitle').textContent=sectionTitle();$('listMeta').textContent=a.length+' '+(a.length===1?'nota':'notas');$('noteList').innerHTML=a.map(n=>`<button class="note-card ${n.id===activeId?'selected':''}" data-id="${escapeHtml(n.id)}"><div class="note-title">${escapeHtml(title(n))}</div><div class="note-preview">${escapeHtml(preview(n))}</div><div class="note-date">${n.pinned?'<span class="pin-dot">◆</span>':''}<span>${shortDate(n.updatedAt)}</span>${n.archived?'<span>· Arquivada</span>':''}</div></button>`).join('')||'<div class="empty-list"><strong>Nenhuma nota por aqui</strong>Crie uma nota ou altere a busca.</div>'}
 // Title for file notes: the file name, unless the text already opens with that same H1.
+// The note's title line: the first non-empty line when it is an H1 (for a file note, only when it matches the file name).
+function titleLine(){const n=findNote();if(!n)return null;const l=lineData.find(x=>x.raw.trim());if(!l||l.info.type!=='heading'||l.info.level!==1)return null;if(n.src&&normalizeWikiName(plain(l.info.body))!==normalizeWikiName(title(n)))return null;return l}
+function markTitleLine(){const t=titleLine();for(const l of lineData)l.el.classList.toggle('note-title',l===t)}
 function renderPaperTitle(n){const el=$('paperTitle');let show=false;if(n?.src){const t=title(n),first=(n.md.split('\n').find(l=>l.trim())||'').match(/^#[ \t]+(.*)$/);show=!first||normalizeWikiName(plain(first[1]))!==normalizeWikiName(t);el.textContent=show?t:''}el.classList.toggle('hide',!show)}
 function renderChrome(){let n=findNote();$('paper').classList.toggle('hide',!n);$('noNote').classList.toggle('hide',!!n);$('formatbar').classList.toggle('hide',!n||n.deleted);ed.contentEditable=n&&!n.deleted?'true':'false';$('paperDate').textContent=n?longDate(n.createdAt):'';renderPaperTitle(n);$('breadcrumb').innerHTML=escapeHtml(sectionTitle())+' <span style="opacity:.5">/</span> <strong>'+escapeHtml(title(n))+'</strong>';$('pinButton').style.color=n?.pinned?'var(--accent)':'';$('pinMenuText').textContent=n?.pinned?'Desafixar nota':'Fixar nota';$('archiveMenuText').textContent=n?.archived?'Desarquivar nota':'Arquivar nota';$('deleteMenuText').textContent=n?.deleted?'Excluir definitivamente':'Mover para lixeira';countWords()}
 function countWords(){let t=doc.replace(/(?:^|\n)\s{0,3}#{1,6}\s/g,'').replace(/\*\*|~~|==|\[.\]\s|`/g,'').trim(),words=t?t.split(/\s+/).length:0;$('wordCount').textContent=words+' '+(words===1?'palavra':'palavras');$('charCount').textContent=doc.length+' caracteres'}
@@ -450,7 +455,7 @@ function renderEditor(a=selectionState.anchor,b=selectionState.focus,focus=false
    if(ed.children[i]!==node)ed.insertBefore(node,ed.children[i]||null);
  });
  while(ed.children.length>desired.length)ed.lastElementChild.remove();
- setSelection(a,b,focus);paintReveal({anchor:a,focus:b});applyFolds();refreshGenState();refreshRichPreviews();if(!$('outlinePanel').classList.contains('hide'))renderOutline();rendering=false;}
+ setSelection(a,b,focus);paintReveal({anchor:a,focus:b});applyFolds();refreshGenState();markTitleLine();refreshRichPreviews();if(!$('outlinePanel').classList.contains('hide'))renderOutline();rendering=false;}
 // Selection-only updates never replace editable DOM nodes. This preserves
 // native selection direction, IME composition, and mouse selections.
 function paintReveal(sel){
@@ -473,6 +478,7 @@ function updateReveal(){
  genLeave();
  const sel=selectionOffsets();
  if(sel.anchor===selectionState.anchor&&sel.focus===selectionState.focus){wikiCompletion();return;}
+ const t=titleLine();if(t){const p=t.start+t.info.prefix.length,fix=x=>x>=t.start&&x<p?p:x,a=fix(sel.anchor),f=fix(sel.focus);if(a!==sel.anchor||f!==sel.focus){setSelection(a,f,true);paintReveal({anchor:a,focus:f});wikiCompletion();return}}
  lastKind='';paintReveal(sel);wikiCompletion();
 }
 function checkpoint(kind='edit'){let t=Date.now();if(!['typing','delete'].includes(kind)||kind!==lastKind||t-lastGroup>850){history.push({md:doc,...selectionOffsets()});if(history.length>150)history.shift()}lastKind=kind;lastGroup=t;redo.length=0}
@@ -705,7 +711,7 @@ function keepNavigationCaretVisible(pos){
 }
 function acrossMarker(dir){let s=selectionOffsets();if(s.anchor!==s.focus)return false;let pos=s.focus;let tokens=[...ed.querySelectorAll('.md-token')];for(let t of tokens){let from=+t.dataset.from,bodyStart=+t.dataset.bodyStart,bodyEnd=+t.dataset.bodyEnd,to=+t.dataset.to;if(dir>0&&pos===bodyEnd&&to>bodyEnd){renderEditor(to,to,true);return true}if(dir<0&&pos===to&&to>bodyEnd){renderEditor(bodyEnd,bodyEnd,true);return true}if(dir>0&&pos===from&&bodyStart>from){renderEditor(bodyStart,bodyStart,true);return true}if(dir<0&&pos===bodyStart&&bodyStart>from){renderEditor(from,from,true);return true}}return false}
 
-function doBackspace(){let s=selectionOffsets(),a=Math.min(s.anchor,s.focus),b=Math.max(s.anchor,s.focus);if(a!==b){replaceRange(a,b,'',a,'delete');return}if(a===0)return;let l=getLineAt(a),info=blockInfo(l.raw,false),col=a-l.start;if(col===info.prefix.length&&info.prefix&&['bullet','ordered','task','quote','heading'].includes(info.type)){if(info.indent>=2){const w=l.raw[0]==='\t'?1:2;replaceRange(l.start,l.start+w,'',a-w,'structural')}else{replaceRange(l.start,l.start+info.prefix.length,'',l.start,'structural')}return}let prev=a-1;if(prev>0&&/[\uDC00-\uDFFF]/.test(doc[prev])&&/[\uD800-\uDBFF]/.test(doc[prev-1]))prev--;replaceRange(prev,a,'',prev,'delete')}
+function doBackspace(){let s=selectionOffsets(),a=Math.min(s.anchor,s.focus),b=Math.max(s.anchor,s.focus);if(a!==b){replaceRange(a,b,'',a,'delete');return}if(a===0)return;let l=getLineAt(a),info=blockInfo(l.raw,false),col=a-l.start;if(col===info.prefix.length&&l.el.classList.contains('note-title'))return;if(col===info.prefix.length&&info.prefix&&['bullet','ordered','task','quote','heading'].includes(info.type)){if(info.indent>=2){const w=l.raw[0]==='\t'?1:2;replaceRange(l.start,l.start+w,'',a-w,'structural')}else{replaceRange(l.start,l.start+info.prefix.length,'',l.start,'structural')}return}let prev=a-1;if(prev>0&&/[\uDC00-\uDFFF]/.test(doc[prev])&&/[\uD800-\uDBFF]/.test(doc[prev-1]))prev--;replaceRange(prev,a,'',prev,'delete')}
 function doDelete(){let s=selectionOffsets(),a=Math.min(s.anchor,s.focus),b=Math.max(s.anchor,s.focus);if(a!==b){replaceRange(a,b,'',a,'delete');return}if(a===doc.length)return;let end=a+1;if(end<doc.length&&/[\uD800-\uDBFF]/.test(doc[a])&&/[\uDC00-\uDFFF]/.test(doc[end]))end++;replaceRange(a,end,'',a,'delete')}
 function wrapSelection(kind){
  const map={bold:'**',italic:'*',strike:'~~',mark:'==',code:'`'},mark=map[kind];
