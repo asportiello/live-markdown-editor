@@ -255,9 +255,28 @@ body .editor pre code{color:inherit}
 body .editor blockquote{border-left-color:var(--quote)}
 body .editor mark,body .editor span[style*="background-color"],body .editor .kind-highlight>.md-token-body{background:var(--mark);color:var(--markink)}
 body .editor .hash-tag{color:var(--tag);background:var(--tagbg)}
-/* Smart tag (##nome), as Tana's supertags: an outlined pill, distinct from a plain #tag. */
-body .editor .smart-tag{color:var(--tag);background:var(--tagbg);box-shadow:inset 0 0 0 1px var(--line);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tag) 45%,transparent);border-radius:999px;padding:0 7px 0 5px;font-weight:600;font-size:.92em;white-space:nowrap}
-body .editor .smart-tag>.smart-hash{opacity:.5;font-weight:500;letter-spacing:-.08em;margin-right:.12em}
+/* Smart tags (##nome), as Tana's supertags: a chip in the tag's own color from the
+   highlight palette, with a single # glyph. The ## source shows while the caret is inside. */
+.st-purple{--st-ink:#6a3fc0;--st-bg:rgba(150,82,240,.11);--st-bd:rgba(150,82,240,.30);--st-dot:#9652f0}
+.st-blue{--st-ink:#1f5cc0;--st-bg:rgba(56,128,246,.11);--st-bd:rgba(56,128,246,.30);--st-dot:#3880f6}
+.st-green{--st-ink:#1d7342;--st-bg:rgba(52,184,96,.12);--st-bd:rgba(52,184,96,.34);--st-dot:#34b860}
+.st-orange{--st-ink:#a8500f;--st-bg:rgba(249,138,36,.12);--st-bd:rgba(249,138,36,.36);--st-dot:#f98a24}
+.st-red{--st-ink:#b42a2a;--st-bg:rgba(239,68,68,.10);--st-bd:rgba(239,68,68,.30);--st-dot:#ef4444}
+.st-yellow{--st-ink:#86640a;--st-bg:rgba(245,200,40,.17);--st-bd:rgba(214,168,20,.42);--st-dot:#e0b21c}
+body.dark .st-purple{--st-ink:#c7adff;--st-bg:rgba(150,82,240,.20);--st-bd:rgba(167,120,255,.42)}
+body.dark .st-blue{--st-ink:#9cc0ff;--st-bg:rgba(56,128,246,.19);--st-bd:rgba(98,156,255,.42)}
+body.dark .st-green{--st-ink:#86dca6;--st-bg:rgba(52,184,96,.17);--st-bd:rgba(80,200,120,.40)}
+body.dark .st-orange{--st-ink:#ffbd80;--st-bg:rgba(249,138,36,.17);--st-bd:rgba(255,160,70,.42)}
+body.dark .st-red{--st-ink:#ffa3a3;--st-bg:rgba(239,68,68,.17);--st-bd:rgba(255,110,110,.42)}
+body.dark .st-yellow{--st-ink:#f0d272;--st-bg:rgba(245,200,40,.15);--st-bd:rgba(245,200,40,.40)}
+body .editor .smart-tag{position:relative;color:var(--st-ink);background:var(--st-bg);box-shadow:inset 0 0 0 1px var(--st-bd);border-radius:7px;padding:1px 8px 1px 6px;margin:0 1px;font-size:.86em;font-weight:620;letter-spacing:.005em;white-space:nowrap;cursor:pointer;transition:background-color .15s,box-shadow .15s}
+body .editor .smart-tag::before{content:"#";font-weight:760;opacity:.62;margin-right:.18em}
+body .editor .smart-tag:hover{background:var(--st-bd);box-shadow:inset 0 0 0 1px var(--st-dot)}
+body .editor .smart-tag>.md-token-body{white-space:nowrap}
+body .editor .smart-tag.md-open{border-radius:5px;padding-left:4px}
+body .editor .smart-tag.md-open::before{content:none}
+body .editor .smart-tag>.md-marker{color:var(--st-ink)}
+body .tag-dot.smart-dot{background:var(--st-dot);border-radius:50%;transform:none;box-shadow:0 0 0 2px var(--st-bg)}
 body .editor ::selection,body .editor .md-format .md-marker::selection{background:var(--sel);color:inherit}
 body .editor .md-line .code-string{color:var(--syn-s)}
 body .editor .md-line .code-number{color:var(--syn-n)}
@@ -333,6 +352,10 @@ function openWiki(raw){let target=wikiTarget(raw),sectionPart=wikiSection(raw);i
 }
 function persist(){try{localStorage.setItem(key,JSON.stringify(notes));window.__notesBridge?.onPersist?.();return true}catch(e){$('saveState').textContent='Falha ao salvar';return false}}
 function toast(s){let a=$('toast');a.textContent=s;a.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>a.classList.remove('show'),2300)}
+// Each smart tag keeps one color from the highlight palette, chosen by its name.
+const SMART_COLORS=['purple','blue','green','orange','red','yellow'];
+function smartColor(name){let h=2166136261;for(const c of String(name).toLowerCase())h=Math.imul(h^c.codePointAt(0),16777619);return SMART_COLORS[(h>>>0)%SMART_COLORS.length]}
+const smartNames=n=>[...((n?.md||'').matchAll(/(?:^|\s)##([\p{L}\p{N}][\p{L}\p{N}_\/-]*)/gu))].map(m=>m[1].toLowerCase());
 function tags(n){return [...new Set([...((n?.md||'').matchAll(/(?:^|\s)##?([\p{L}\p{N}][\p{L}\p{N}_\/-]*)/gu))].map(m=>m[1].toLowerCase()))]}
 // Colored highlights, as in Bear: ==🟣text== (the emoji is part of the hidden marker).
 const HL_COLORS={'🔴':'red','🟠':'orange','🟡':'yellow','🟢':'green','🔵':'blue','🟣':'purple'},HL_COLOR=/^(?:🔴|🟠|🟡|🟢|🔵|🟣)/u;
@@ -346,7 +369,7 @@ function filtered(){const inFolder=section.startsWith('folder:');return notes.fi
 function folderName(id){return notes.find(n=>n.src?.folder===id)?.src.name||'Pasta'}
 function sectionTitle(){if(section.startsWith('folder:'))return folderName(section.slice(7));return section.startsWith('tag:')?'#'+section.slice(4):(scopes.find(a=>a[0]===section)?.[1]||'Todas as notas')}
 function renderNav(){const own=notes.filter(n=>!n.src);let counts={all:own.filter(n=>!n.deleted&&!n.archived).length,today:own.filter(n=>!n.deleted&&!n.archived&&new Date(n.updatedAt).toDateString()===new Date().toDateString()).length,pinned:own.filter(n=>!n.deleted&&!n.archived&&n.pinned).length,todo:own.filter(n=>!n.deleted&&!n.archived&&/\[[ xX]\]/.test(n.md)).length,untagged:own.filter(n=>!n.deleted&&!n.archived&&!tags(n).length).length,archived:own.filter(n=>!n.deleted&&n.archived).length,trash:own.filter(n=>n.deleted).length};
- $('navLibrary').innerHTML=scopes.map(([id,t,ic])=>`<button class="nav-item ${section===id?'active':''}" data-section="${id}"><span class="ico" data-icon="${ic}"></span><span class="label">${t}</span><span class="count">${counts[id]}</span></button>`).join('');const map=new Map();for(let n of notes.filter(n=>!n.deleted&&!n.archived))for(let t of tags(n))map.set(t,(map.get(t)||0)+1);$('navTags').innerHTML=[...map].sort((a,b)=>a[0].localeCompare(b[0])).map(([t,c])=>`<button class="nav-item ${section==='tag:'+t?'active':''}" data-section="tag:${escapeHtml(t)}"><span class="tag-dot"></span><span class="label">${escapeHtml(t)}</span><span class="count">${c}</span></button>`).join('')||'<div class="nav-label" style="letter-spacing:0;text-transform:none">Sem tags ainda</div>';const folders=new Map();for(let n of notes)if(n.src&&!n.deleted){let f=folders.get(n.src.folder)||{name:n.src.name,count:0};f.count++;folders.set(n.src.folder,f)}$('navFolders').innerHTML=folders.size?'<div class="nav-label" style="margin-top:16px">Pastas</div>'+[...folders].sort((a,b)=>a[1].name.localeCompare(b[1].name,'pt-BR')).map(([id,f])=>`<button class="nav-item ${section==='folder:'+id?'active':''}" data-section="folder:${escapeHtml(id)}"><span class="ico" data-icon="folder"></span><span class="label">${escapeHtml(f.name)}</span><span class="count">${f.count}</span></button>`).join(''):'';icons()}
+ $('navLibrary').innerHTML=scopes.map(([id,t,ic])=>`<button class="nav-item ${section===id?'active':''}" data-section="${id}"><span class="ico" data-icon="${ic}"></span><span class="label">${t}</span><span class="count">${counts[id]}</span></button>`).join('');const map=new Map(),smart=new Set();for(let n of notes.filter(n=>!n.deleted&&!n.archived)){for(let t of tags(n))map.set(t,(map.get(t)||0)+1);for(let t of smartNames(n))smart.add(t)}$('navTags').innerHTML=[...map].sort((a,b)=>a[0].localeCompare(b[0])).map(([t,c])=>`<button class="nav-item ${section==='tag:'+t?'active':''}" data-section="tag:${escapeHtml(t)}"><span class="tag-dot${smart.has(t)?' smart-dot st-'+smartColor(t):''}"></span><span class="label">${escapeHtml(t)}</span><span class="count">${c}</span></button>`).join('')||'<div class="nav-label" style="letter-spacing:0;text-transform:none">Sem tags ainda</div>';const folders=new Map();for(let n of notes)if(n.src&&!n.deleted){let f=folders.get(n.src.folder)||{name:n.src.name,count:0};f.count++;folders.set(n.src.folder,f)}$('navFolders').innerHTML=folders.size?'<div class="nav-label" style="margin-top:16px">Pastas</div>'+[...folders].sort((a,b)=>a[1].name.localeCompare(b[1].name,'pt-BR')).map(([id,f])=>`<button class="nav-item ${section==='folder:'+id?'active':''}" data-section="folder:${escapeHtml(id)}"><span class="ico" data-icon="folder"></span><span class="label">${escapeHtml(f.name)}</span><span class="count">${f.count}</span></button>`).join(''):'';icons()}
 function renderList(){let a=filtered();$('listTitle').textContent=sectionTitle();$('listMeta').textContent=a.length+' '+(a.length===1?'nota':'notas');$('noteList').innerHTML=a.map(n=>`<div class="note-row">${n.src?'':`<button class="note-del" data-del="${escapeHtml(n.id)}">${n.deleted?'Excluir':'Apagar'}</button>`}<button class="note-card ${n.id===activeId?'selected':''}" data-id="${escapeHtml(n.id)}"><div class="note-title">${escapeHtml(title(n))}</div><div class="note-preview">${escapeHtml(preview(n))}</div><div class="note-date">${n.pinned?'<span class="pin-dot">◆</span>':''}<span>${shortDate(n.updatedAt)}</span>${n.archived?'<span>· Arquivada</span>':''}</div></button></div>`).join('')||'<div class="empty-list"><strong>Nenhuma nota por aqui</strong>Crie uma nota ou altere a busca.</div>'}
 // Title for file notes: the file name, unless the text already opens with that same H1.
 // The note's title line: the first non-empty line when it is an H1 (for a file note, only when it matches the file name).
@@ -456,7 +479,7 @@ function inlineToDOM(parent,source,base,sel,depth=0){let buf='',bufBase=0;
  if(wiki){token('wiki','[[',wiki[1],']]',abs,false);let el=parent.lastElementChild;let target=wikiTarget(wiki[1]);el.dataset.wiki=wiki[1];if(wiki[1].includes('|')){let parts=wiki[1].split('|');let mid=el.querySelector('.md-token-body');mid.replaceChildren(mk('span','wiki-targetpart',parts.slice(0,-1).join('|')+'|'),mk('span','wiki-alias',parts.at(-1)))}el.title='Clique para abrir '+target+' · Alt+clique para editar';el.classList.toggle('wiki-missing',!resolveWiki(wiki[1]));i+=wiki[0].length;continue}
  let link=rem.match(/^(!?)\[([^\]\n]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+)\)/);if(link){token(link[1]?'image':'link',link[1]+'[',link[2],']('+link[3]+')',abs,!link[1]);i+=link[0].length;continue}
  let hit=false;for(let [m,k] of [['**','bold'],['__','bold'],['~~','strike'],['==','highlight'],['`','code'],['*','italic'],['_','italic']]){if(!rem.startsWith(m))continue;if(m==='_'&&(i>0&&/[\p{L}\p{N}]/u.test(source[i-1])))continue;let end=findInlineClose(source,i,m);if(end<=i+m.length||source.slice(i+m.length,end).includes('\n'))continue;let open=m,kk=k,inner=source.slice(i+m.length,end);if(k==='highlight'){const c=inner.match(HL_COLOR);if(c&&c[0].length<inner.length){open=m+c[0];inner=inner.slice(c[0].length);kk='highlight hl-'+HL_COLORS[c[0]]}}token(kk,open,inner,m,abs,k!=='code');i=end+m.length;hit=true;break}if(hit)continue;
- let tag=rem.match(/^##?[\p{L}\p{N}][\p{L}\p{N}_\/-]*/u);if(tag&&(i===0||/\s|\(/.test(source[i-1]))){emit();if(tag[0][1]==='#'){const st=mk('span','smart-tag');st.appendChild(mk('span','smart-hash','##'));st.appendChild(document.createTextNode(tag[0].slice(2)));parent.appendChild(st)}else parent.appendChild(mk('span','hash-tag',tag[0]));i+=tag[0].length;continue}
+ let tag=rem.match(/^##?[\p{L}\p{N}][\p{L}\p{N}_\/-]*/u);if(tag&&(i===0||/\s|\(/.test(source[i-1]))){emit();if(tag[0][1]==='#'){const name=tag[0].slice(2),to=abs+tag[0].length,st=mk('span','md-token kind-smart smart-tag st-'+smartColor(name));st.dataset.from=abs;st.dataset.bodyStart=abs+2;st.dataset.bodyEnd=to;st.dataset.to=to;st.title='Ver notas com ##'+name;if((sel.anchor>abs&&sel.anchor<to)||(sel.focus>abs&&sel.focus<to)||(sel.anchor!==sel.focus&&Math.min(sel.anchor,sel.focus)<to&&Math.max(sel.anchor,sel.focus)>abs))st.classList.add('md-open');st.appendChild(marker('##'));st.appendChild(mk('span','md-token-body',name));parent.appendChild(st)}else parent.appendChild(mk('span','hash-tag',tag[0]));i+=tag[0].length;continue}
  buf+=source[i++];}
  emit();}
 // Indent width in columns; a tab counts as one level (2 columns), as in listDepth.
