@@ -277,6 +277,8 @@ body .editor pre code{color:inherit}
 body .editor blockquote{border-left-color:var(--quote)}
 body .editor mark,body .editor span[style*="background-color"],body .editor .kind-highlight>.md-token-body{background:var(--mark);color:var(--markink)}
 body .editor .hash-tag{color:var(--tag);background:var(--tagbg)}
+/* Brand line at the very top, as in WineOp: blue → purple → crimson. */
+.top-gradient{position:fixed;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,#2563eb 0%,#6d28d9 46%,#c2185b 86%,#e11d48 100%);z-index:200;pointer-events:none}
 /* Plugin: Slide tabs. Panes stick at the left as they scroll off; a covered pane shows its spine. */
 .slide-strip{flex:1;min-height:0;display:flex;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scroll-behavior:smooth}
 .slide-pane{position:sticky;left:calc(var(--i,0)*40px);flex:0 0 var(--pane-w,min(700px,100%));display:flex;flex-direction:column;min-height:0;background:var(--bg);border-left:1px solid var(--line);box-shadow:-14px 0 26px -18px rgba(20,16,40,.35)}
@@ -363,7 +365,7 @@ body .editor .md-line.list-line>.md-task-glyph.checked,body .sync-dialog button.
 .logo-dark,body.dark .logo-light{display:none}body.dark .logo-dark{display:block}
 </style>
 </head>
-<body>
+<body><div class="top-gradient" aria-hidden="true"></div>
 <div class="app" id="app">
   <aside class="nav" id="nav">
     <div class="nav-top"><img class="logo logo-light" src="icons/logo-white.png" alt="" aria-hidden="true" /><img class="logo logo-dark" src="icons/icon-192.png" alt="" aria-hidden="true" /><div class="brand">notas<span style="color:#eb927e">.</span><small>Markdown notes</small></div></div>
