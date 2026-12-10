@@ -4,37 +4,36 @@ import { createEngine, resolve, hashNote, canonical, fromDoc, PURGED } from '../
 
 // ---------- in-memory world: one server, several devices, manual clock ----------
 
+const tickIO = () => new Promise(r => setImmediate(r));
+
 function makeWorld() {
   const timers = [];
   let clock = 0;
-  const server = new Map(); // id -> data (with _h)
+  const server = new Map(); // id -> data (with _h, _rev)
   const devices = [];
   const world = {
     server, devices,
-    tick: 0,
+    commits: 0,
+    now: () => clock,
     setTimer(fn, ms) { const t = { at: clock + ms, fn }; timers.push(t); return t; },
     clearTimer(t) { const i = timers.indexOf(t); if (i >= 0) timers.splice(i, 1); },
-    // Run timers and promise callbacks until nothing is left to do.
-    // Timers further than `horizon` ms of fake time away (offline retries) are left pending.
-    async settle(horizon = 120000) {
-      const limit = clock + horizon;
-      for (let guard = 0; guard < 10000; guard++) {
-        await new Promise(r => setImmediate(r));
+    // Advance fake time by `ms`, running due timers and pending I/O in order.
+    async advance(ms) {
+      const limit = clock + ms;
+      for (let guard = 0; guard < 100000; guard++) {
+        await tickIO(); await tickIO();
         timers.sort((a, b) => a.at - b.at);
-        if (!timers.length || timers[0].at > limit) {
-          await new Promise(r => setImmediate(r));
-          timers.sort((a, b) => a.at - b.at);
-          if (!timers.length || timers[0].at > limit) return;
-        }
+        if (!timers.length || timers[0].at > limit) break;
         const t = timers.shift();
         clock = Math.max(clock, t.at);
         t.fn();
       }
-      throw new Error('did not settle');
+      clock = Math.max(clock, limit);
+      await tickIO(); await tickIO();
     },
-    broadcast(id) {
-      for (const d of devices) d.deliver([id]);
-    },
+    // Run until quiet; timers further than `horizon` away (offline retries) stay pending.
+    settle(horizon = 120000) { return world.advance(horizon); },
+    broadcast(id) { for (const d of devices) d.deliver([id]); },
   };
   return world;
 }
@@ -47,9 +46,11 @@ function makeDevice(world, name, notes) {
   const dev = {
     name,
     notes: notes.map(n => ({ ...n })),
+    purged: [],
     online: true,
+    lagEchoes: false,   // hold back listener deliveries (late echoes)
+    held: [],
     queued: new Set(),
-    store: null,
     engine: null,
   };
   let saved = null;
@@ -60,6 +61,8 @@ function makeDevice(world, name, notes) {
     getNotes: () => dev.notes,
     newId: () => `${name}-copy-${++idCounter}`,
     seedMd: SEED_MD,
+    getPurged: () => dev.purged.slice(),
+    clearPurged: id => { dev.purged = dev.purged.filter(x => x !== id); },
     apply({ upserts, removals }) {
       for (const u of upserts) {
         const i = dev.notes.findIndex(n => n.id === u.id);
@@ -73,34 +76,39 @@ function makeDevice(world, name, notes) {
   const transport = {
     subscribe(onDocs) {
       listener = onDocs;
-      // First snapshot: everything on the server.
-      queueMicrotask(() => dev.deliver([...world.server.keys()], true));
+      queueMicrotask(() => dev.deliver([...world.server.keys()]));
       return () => { listener = null; };
     },
     commit(id, expected, data, h) {
+      // Each commit takes LATENCY ms of fake time, like a real round trip.
       return new Promise((resolve, reject) => {
-        setImmediate(() => {
+        world.setTimer(() => {
           if (!dev.online) return reject(Object.assign(new Error('offline'), { code: 'unavailable' }));
+          world.commits++;
           const cur = world.server.get(id);
           const curH = cur ? cur._h : undefined;
-          if (curH !== undefined && curH !== expected && curH !== h) return resolve('conflict');
-          world.server.set(id, { ...data, _h: h });
-          resolve('ok');
+          if (curH !== undefined && curH !== expected && curH !== h) return resolve({ ok: false });
+          const r = (cur ? cur._rev : 0) + 1;
+          world.server.set(id, { ...data, _h: h, _rev: r });
+          resolve({ ok: true, rev: r });
           world.broadcast(id);
-        });
+        }, LATENCY);
       });
     },
   };
 
-  dev.deliver = (ids, first = false) => {
+  const snapshot = ids => ids.filter(id => world.server.has(id)).map(id => {
+    const data = world.server.get(id);
+    return data._purged ? { id, rev: data._rev, purged: true } : { id, rev: data._rev, purged: false, note: fromDoc(id, data) };
+  });
+  dev.deliver = ids => {
     if (!listener) return;
     if (!dev.online) { ids.forEach(i => dev.queued.add(i)); return; }
-    const docs = ids.filter(id => world.server.has(id)).map(id => {
-      const data = world.server.get(id);
-      return data._purged ? { id, purged: true } : { id, purged: false, note: fromDoc(id, data) };
-    });
+    const docs = snapshot(ids);
+    if (dev.lagEchoes) { dev.held.push(docs); return; } // contents frozen at send time
     listener(docs, { fromCache: false });
   };
+  dev.releaseOne = () => { const docs = dev.held.shift(); if (docs) listener(docs, { fromCache: false }); };
   dev.goOffline = () => { dev.online = false; listener && listener([], { fromCache: true }); };
   dev.goOnline = () => {
     dev.online = true;
@@ -116,14 +124,19 @@ function makeDevice(world, name, notes) {
     dev.notes.unshift({ id, md, pinned: false, archived: false, deleted: false, createdAt: stamp(), updatedAt: stamp() });
     dev.engine.schedule();
   };
-  dev.purge = id => { dev.notes = dev.notes.filter(n => n.id !== id); dev.engine.schedule(); };
+  // "Excluir definitivamente" in the trash.
+  dev.purge = id => { dev.notes = dev.notes.filter(n => n.id !== id); dev.purged.push(id); dev.engine.schedule(); };
   dev.start = () => {
-    dev.engine = createEngine({ bridge, transport, store: dev.store, setTimer: world.setTimer, clearTimer: world.clearTimer, now: stamp, delay: 1000 });
+    dev.engine = createEngine({
+      bridge, transport, store: dev.store, now: stamp,
+      clock: world.now, setTimer: world.setTimer, clearTimer: world.clearTimer, delay: 2000,
+    });
   };
   world.devices.push(dev);
   return dev;
 }
 
+const LATENCY = 300;
 const SEED_MD = { welcome: '# Bem-vindo', tasks: '# Tarefas' };
 // Each device makes its own copy of the demo notes with fresh timestamps.
 const seeds = () => Object.entries(SEED_MD).map(([id, md]) => ({ id, md, pinned: false, archived: false, deleted: false, createdAt: stamp(), updatedAt: stamp() }));
@@ -132,13 +145,12 @@ const view = dev => dev.notes.map(n => canonical(n)).sort();
 function assertConverged(world) {
   const [a, ...rest] = world.devices;
   for (const d of rest) assert.deepEqual(view(d), view(a), `${d.name} differs from ${a.name}`);
-  // and the server agrees with every device
   const serverView = [...world.server.entries()].filter(([, v]) => !v._purged).map(([id, v]) => canonical(fromDoc(id, v))).sort();
   assert.deepEqual(serverView, view(a), 'server differs');
 }
 const titles = dev => dev.notes.map(n => n.md.split('\n')[0]).sort();
 
-// ---------- tests ----------
+// ---------- scenarios ----------
 
 test('fresh second device takes the edited demo note instead of its untouched copy', async () => {
   const w = makeWorld();
@@ -192,10 +204,9 @@ test('an app left open offline cannot overwrite a newer remote edit', async () =
   const w = makeWorld();
   const a = makeDevice(w, 'A', seeds()), b = makeDevice(w, 'B', seeds());
   a.start(); b.start(); await w.settle();
-  // A loses connection but its listener has not noticed yet (no fromCache event).
-  a.online = false;
+  a.online = false; // connection lost, listener has not noticed yet
   a.edit('welcome', '# Bem-vindo\nde A');
-  await w.settle();            // A's commits fail and back off
+  await w.settle();
   b.edit('welcome', '# Bem-vindo\nde B');
   await w.settle();
   a.goOnline(); await w.settle();
@@ -212,6 +223,7 @@ test('permanent delete propagates, including to a fresh device holding the demo 
   await w.settle();
   assert.ok(!b.notes.some(n => n.id === 'welcome'));
   assert.equal(w.server.get('welcome')._purged, true, 'tombstone kept on server');
+  assert.deepEqual(a.purged, [], 'purge record cleared once the tombstone is stored');
 
   const c = makeDevice(w, 'C', seeds());
   c.start(); await w.settle();
@@ -245,14 +257,14 @@ test('edit after the other device deleted it: the edit is kept and re-uploaded',
   assertConverged(w);
 });
 
-test('typing while a commit is in flight never creates a conflict copy', async () => {
+test('typing while commits are in flight never creates a conflict copy', async () => {
   const w = makeWorld();
   const a = makeDevice(w, 'A', seeds()), b = makeDevice(w, 'B', seeds());
   a.start(); b.start(); await w.settle();
   for (let i = 1; i <= 30; i++) {
     a.edit('welcome', '# Bem-vindo\n' + 'x'.repeat(i));
     a.engine.pushNow();
-    await new Promise(r => setImmediate(r)); // interleave with in-flight commits
+    await tickIO();
   }
   await w.settle();
   assert.ok(!titles(a).some(t => t.includes('conflito')), 'no conflicts');
@@ -260,16 +272,72 @@ test('typing while a commit is in flight never creates a conflict copy', async (
   assertConverged(w);
 });
 
-test('base survives a reload: a restarted device does not re-push or duplicate', async () => {
+test('state survives a reload: a restarted device does not re-push or duplicate', async () => {
   const w = makeWorld();
   const a = makeDevice(w, 'A', seeds());
   a.start(); await w.settle();
-  const writes = [...w.server.values()].length;
+  const before = w.commits;
   a.engine.stop();
   a.start(); await w.settle();
-  assert.equal([...w.server.values()].length, writes);
+  assert.equal(w.commits, before, 'no writes after reload');
   assert.equal(a.engine.pending, 0);
   assert.equal(a.notes.length, 2);
+});
+
+// --- the three review findings ---
+
+test('continuous typing pushes about once per delay, not once per round trip', async () => {
+  const w = makeWorld();
+  const a = makeDevice(w, 'A', seeds());
+  a.start(); await w.settle();
+  const before = w.commits;
+  // 60 s of typing, one keystroke every 150 ms.
+  for (let t = 0; t < 400; t++) {
+    a.edit('welcome', '# Bem-vindo\n' + 'y'.repeat(t + 1));
+    await w.advance(150);
+  }
+  await w.settle();
+  const writes = w.commits - before;
+  assert.ok(writes <= 32, `too many writes for 60 s of typing: ${writes}`);
+  assert.ok(writes >= 20, `typing should still sync while it happens: ${writes}`);
+  assert.equal(w.server.get('welcome').md, '# Bem-vindo\n' + 'y'.repeat(400));
+});
+
+test('a late echo of an older write does not revert the note or create conflicts', async () => {
+  const w = makeWorld();
+  const a = makeDevice(w, 'A', seeds());
+  a.start(); await w.settle();
+  a.lagEchoes = true;                 // listener deliveries arrive late
+  a.edit('welcome', '# Bem-vindo\nv1'); await w.settle();   // commit 1 resolved, echo held
+  a.edit('welcome', '# Bem-vindo\nv2'); await w.settle();   // commit 2 resolved, echo held
+  assert.equal(a.held.length, 2);
+  a.releaseOne();                     // echo of v1 arrives after v2 was acknowledged
+  await w.advance(10);
+  assert.equal(a.notes.find(n => n.id === 'welcome').md, '# Bem-vindo\nv2', 'not reverted to v1');
+  a.edit('welcome', '# Bem-vindo\nv3'); // user keeps typing before the next echo
+  a.lagEchoes = false;
+  a.releaseOne();                     // echo of v2
+  await w.settle();
+  assert.equal(a.notes.find(n => n.id === 'welcome').md, '# Bem-vindo\nv3');
+  assert.equal(a.notes.length, 2, 'no conflict copies');
+  assert.equal(w.server.get('welcome').md, '# Bem-vindo\nv3');
+});
+
+test('notes missing locally (failed load) are restored, never deleted from the server', async () => {
+  const w = makeWorld();
+  const a = makeDevice(w, 'A', seeds()), b = makeDevice(w, 'B', seeds());
+  a.start(); b.start(); await w.settle();
+  a.create('n1', '# Diário'); a.create('n2', '# Projetos'); await w.settle();
+
+  // A reloads and its notes come back as just the demo notes (e.g. corrupt storage).
+  a.engine.stop();
+  a.notes = seeds();
+  a.start(); await w.settle();
+
+  assert.ok(!w.server.get('n1')._purged && !w.server.get('n2')._purged, 'no tombstones');
+  assert.deepEqual(titles(a), ['# Bem-vindo', '# Diário', '# Projetos', '# Tarefas']);
+  assert.ok(b.notes.some(n => n.id === 'n1') && b.notes.some(n => n.id === 'n2'), 'B keeps them');
+  assertConverged(w);
 });
 
 // ---------- pure resolve() table ----------
@@ -277,7 +345,7 @@ test('base survives a reload: a restarted device does not re-push or duplicate',
 test('resolve table', () => {
   const n = (md, extra = {}) => ({ id: 'x', md, updatedAt: '2026-01-01T00:00:00.000Z', ...extra });
   const opts = { seedMd: { x: '# seed' }, newId: () => 'copy', now: () => 'NOW' };
-  const R = (local, base, remote) => resolve({ local, base, remote, ...opts });
+  const R = (local, base, remote, purgedHere = false) => resolve({ local, base, remote, purgedHere, ...opts });
   const live = note => ({ purged: false, note });
 
   assert.equal(R(n('# seed'), undefined, live(n('# real'))).kind, 'take', 'untouched seed loses');
@@ -289,11 +357,13 @@ test('resolve table', () => {
   assert.equal(R(n('# a2'), hashNote(synced), live(synced)).kind, 'keep', 'only local changed');
   assert.equal(R(n('# a2'), hashNote(synced), { purged: true }).kind, 'keep', 'local edit beats remote delete');
   assert.equal(R(n('# a2'), hashNote(synced), { purged: true }).base, PURGED);
-  assert.equal(R(undefined, hashNote(synced), live(synced)).kind, 'noop', 'local delete pending');
-  assert.equal(R(undefined, hashNote(synced), live(n('# b'))).kind, 'take', 'remote edit beats local delete');
+  assert.equal(R(undefined, hashNote(synced), live(synced), true).kind, 'noop', 'deleted here, push pending');
+  assert.equal(R(undefined, hashNote(synced), live(synced), false).kind, 'take', 'missing here: restore');
+  assert.equal(R(undefined, hashNote(synced), live(n('# b')), true).kind, 'take', 'remote edit beats local delete');
   const c = R(n('# a2', { updatedAt: '2026-01-02T00:00:00.000Z', generatedFrom: 'p' }), hashNote(synced), live(n('# b')));
   assert.equal(c.kind, 'conflict');
   assert.equal(c.main.md, '# a2', 'newer local wins');
   assert.equal(c.copy.md, '# b (conflito)');
   assert.equal(c.copy.id, 'copy');
+  assert.equal(c.copy.generatedFrom, undefined);
 });

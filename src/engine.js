@@ -2,14 +2,19 @@
 // the remote store is only a transport between devices.
 //
 // For every note id we remember `base`: the hash of the version this device
-// last agreed on with the server. A note whose hash differs from its base was
-// changed here and must be pushed; a remote version whose hash differs from
-// the base was changed elsewhere. When both happened, the newer edit keeps the
-// note and the other becomes a "(conflito)" copy, so no text is ever lost.
+// last agreed on with the server, and `rev`: that version's revision number
+// (the server increments it on every write). A note whose hash differs from
+// its base was changed here and must be pushed; a remote version whose hash
+// differs from the base was changed elsewhere. When both happened, the newer
+// edit keeps the note and the other becomes a "(conflito)" copy, so no text
+// is ever lost. Remote versions older than the known revision are ignored.
 //
 // Pushes are conditional (compare-and-set on the stored hash, done in a
 // transaction by the Firestore transport), so an edit made offline can never
 // silently overwrite a newer edit from another device.
+//
+// Only notes the user deleted for good (bridge.getPurged) become deletions on
+// the server. A synced note that is merely missing locally is restored.
 
 export const PURGED = 'purged';
 const isMeta = k => k.startsWith('_');
@@ -63,13 +68,14 @@ export function markConflict(md) {
 
 // Decide what one remote document means for this device. Pure function.
 // remote: { purged: boolean, note?: object }
+// purgedHere: the user deleted this note for good on this device.
 // Returns { kind, base, note?, main?, copy? } where kind is
 //   noop     nothing to change locally (base may move)
 //   take     replace/add the local note with remote.note
 //   remove   delete the local note (remote tombstone)
 //   keep     local version wins; it will be pushed
 //   conflict both changed: main stays under the id, copy is a new note
-export function resolve({ local, base, remote, seedMd = {}, newId, now }) {
+export function resolve({ local, base, remote, purgedHere = false, seedMd = {}, newId, now }) {
   const hl = local ? hashNote(local) : undefined;
 
   if (remote.purged) {
@@ -84,9 +90,10 @@ export function resolve({ local, base, remote, seedMd = {}, newId, now }) {
   const hr = hashNote(rn);
 
   if (!local) {
-    // Never seen, or changed elsewhere after we deleted it here: take it.
-    if (base === undefined || hr !== base) return { kind: 'take', note: rn, base: hr };
-    return { kind: 'noop', base }; // deleted here; the tombstone push is pending
+    // Deleted here and unchanged elsewhere since: the tombstone push is pending.
+    if (purgedHere && base !== undefined && hr === base) return { kind: 'noop', base };
+    // New to this device, missing locally, or edited elsewhere after we deleted it.
+    return { kind: 'take', note: rn, base: hr };
   }
   if (hl === hr) return { kind: 'noop', base: hr };
 
@@ -121,34 +128,40 @@ function conflict(local, rn, hr, newId, now) {
   return { kind: 'conflict', main, copy, base: hr };
 }
 
-// bridge:    { getNotes(), apply({upserts, removals}), newId(), seedMd }
+// bridge:    { getNotes(), apply({upserts, removals}), newId(), seedMd,
+//              getPurged() -> ids deleted for good here, clearPurged(id) }
 // transport: { subscribe(onDocs, onError) -> unsubscribe,
-//              commit(id, expectedHash, data, newHash) -> Promise<'ok'|'conflict'> }
-//            onDocs(docs, { fromCache }) with docs = [{ id, purged, note }]
-// store:     { load() -> base map | null, save(base) }
+//              commit(id, expectedHash, data, newHash) -> Promise<{ok:true, rev} | {ok:false}> }
+//            onDocs(docs, { fromCache }) with docs = [{ id, rev, purged, note }]
+// store:     { load() -> {base, rev} | null, save({base, rev}) }
 export function createEngine({
   bridge, transport, store,
   onStatus = () => {},
   now = () => new Date().toISOString(),
-  delay = 1200,
+  clock = () => Date.now(),
+  delay = 2000,
   setTimer = (fn, ms) => setTimeout(fn, ms),
   clearTimer = t => clearTimeout(t),
 }) {
-  const base = Object.assign(Object.create(null), store.load() || {});
+  const saved = store.load() || {};
+  const base = Object.assign(Object.create(null), saved.base || {});
+  const rev = Object.assign(Object.create(null), saved.rev || {});
   const inflight = new Map(); // id -> hash being committed
-  let ready = false, connected = false, stopped = false, timer = null, failures = 0, error = null;
+  let ready = false, connected = false, stopped = false;
+  let timer = null, timerAt = 0, failures = 0, error = null;
 
-  const save = () => store.save({ ...base });
+  const save = () => store.save({ base: { ...base }, rev: { ...rev } });
+  const purgedIds = () => new Set(bridge.getPurged ? bridge.getPurged() : []);
+  const clearPurged = id => bridge.clearPurged && bridge.clearPurged(id);
 
   function dirtyCount() {
-    const notes = bridge.getNotes();
-    const ids = new Set();
     let n = 0;
-    for (const note of notes) {
+    const ids = new Set();
+    for (const note of bridge.getNotes()) {
       ids.add(note.id);
       if (hashNote(note) !== base[note.id]) n++;
     }
-    for (const id of Object.keys(base)) if (!ids.has(id)) n++;
+    for (const id of purgedIds()) if (!ids.has(id) && base[id] !== undefined) n++;
     return n;
   }
 
@@ -166,31 +179,41 @@ export function createEngine({
   function onDocs(docs, meta = {}) {
     if (stopped) return;
     const byId = new Map(bridge.getNotes().map(n => [n.id, n]));
+    const purged = purgedIds();
     const upserts = [], removals = [];
     for (const d of docs) {
+      // Older than a version we already know (late echo of our own earlier write).
+      if (d.rev !== undefined && rev[d.id] !== undefined && d.rev < rev[d.id]) continue;
+      if (d.rev !== undefined) rev[d.id] = d.rev;
       const remoteHash = d.purged ? PURGED : hashNote(d.note);
-      if (inflight.get(d.id) === remoteHash) { // echo of our own write
+      if (inflight.get(d.id) === remoteHash) { // echo of the write in flight
         if (d.purged) delete base[d.id]; else base[d.id] = remoteHash;
         continue;
       }
       const local = byId.get(d.id);
-      const r = resolve({ local, base: base[d.id], remote: d, seedMd: bridge.seedMd || {}, newId: bridge.newId, now });
-      if (r.kind === 'take') upserts.push(r.note);
+      const r = resolve({
+        local, base: base[d.id], remote: d, purgedHere: purged.has(d.id),
+        seedMd: bridge.seedMd || {}, newId: bridge.newId, now,
+      });
+      if (r.kind === 'take') { upserts.push(r.note); if (purged.has(d.id)) clearPurged(d.id); }
       else if (r.kind === 'remove') removals.push(d.id);
       else if (r.kind === 'conflict') {
         if (r.main !== local) upserts.push(r.main);
         upserts.push(r.copy);
       }
+      if (d.purged && !local) clearPurged(d.id);
       if (r.base === undefined) delete base[d.id]; else base[d.id] = r.base;
     }
     save();
     if (upserts.length || removals.length) bridge.apply({ upserts, removals });
+    let justConnected = false;
     if (meta.fromCache !== undefined) {
+      justConnected = !connected && !meta.fromCache;
       connected = !meta.fromCache;
       if (connected) { ready = true; error = null; }
     }
     report();
-    if (connected) schedule(0);
+    if (connected) schedule(justConnected ? 0 : delay);
   }
 
   function onError(err) {
@@ -198,25 +221,33 @@ export function createEngine({
     report();
   }
 
+  // Never postpones an earlier pending run, so continuous typing still pushes
+  // about once per `delay` instead of waiting for a pause.
   function schedule(ms = delay) {
     if (stopped) return;
-    if (timer !== null) clearTimer(timer);
+    const at = clock() + ms;
+    if (timer !== null) {
+      if (timerAt <= at) return;
+      clearTimer(timer);
+    }
+    timerAt = at;
     timer = setTimer(() => { timer = null; push(); }, ms);
   }
 
   function push() {
     if (stopped) return;
     if (!ready || !connected) { report(); return; }
-    const notes = bridge.getNotes();
     const ids = new Set();
-    for (const note of notes) {
+    for (const note of bridge.getNotes()) {
       ids.add(note.id);
       if (inflight.has(note.id)) continue; // one commit per note at a time
       const h = hashNote(note);
       if (h !== base[note.id]) commit(note.id, base[note.id], toDoc(note), h);
     }
-    for (const id of Object.keys(base)) {
-      if (!ids.has(id) && !inflight.has(id) && base[id] !== PURGED) commit(id, base[id], { _purged: true }, PURGED);
+    for (const id of purgedIds()) {
+      if (ids.has(id)) { clearPurged(id); continue; }        // restored since
+      if (base[id] === undefined) { clearPurged(id); continue; } // never synced: nothing to delete remotely
+      if (!inflight.has(id) && base[id] !== PURGED) commit(id, base[id], { _purged: true }, PURGED);
     }
     report();
   }
@@ -226,17 +257,18 @@ export function createEngine({
     transport.commit(id, expected, data, h).then(res => {
       if (stopped) return;
       inflight.delete(id);
-      if (res === 'ok') {
+      if (res && res.ok) {
         failures = 0;
+        if (res.rev !== undefined) rev[id] = Math.max(rev[id] ?? 0, res.rev);
         if (h === PURGED) {
-          if (!bridge.getNotes().some(n => n.id === id)) delete base[id];
+          if (!bridge.getNotes().some(n => n.id === id)) { delete base[id]; clearPurged(id); }
         } else base[id] = h;
         save();
-        schedule(0); // pick up edits made while this commit was in flight
+        schedule(delay); // edits made while this commit was in flight
       } else {
         // The server holds a version we have not seen yet; the listener
         // delivers it, resolves it, and the retry pushes the result.
-        schedule(2000);
+        schedule(delay);
       }
       report();
     }, err => {
@@ -255,7 +287,6 @@ export function createEngine({
   return {
     schedule,
     pushNow: () => schedule(0),
-    setConnected(v) { if (!v) { connected = false; report(); } },
     stop() {
       stopped = true;
       if (timer !== null) clearTimer(timer);

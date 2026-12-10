@@ -40,21 +40,24 @@ function start() {
             .filter(c => c.type !== 'removed' && !c.doc.metadata.hasPendingWrites)
             .map(c => {
               const data = c.doc.data();
-              return data._purged ? { id: c.doc.id, purged: true } : { id: c.doc.id, purged: false, note: fromDoc(c.doc.id, data) };
+              const rev = typeof data._rev === 'number' ? data._rev : undefined;
+              return data._purged ? { id: c.doc.id, rev, purged: true } : { id: c.doc.id, rev, purged: false, note: fromDoc(c.doc.id, data) };
             });
           onDocs(docs, { fromCache: snap.metadata.fromCache });
         }, onError);
       },
       // Compare-and-set: write only if the server still holds the version we
-      // based this edit on (or already holds exactly this version).
+      // based this edit on (or already holds exactly this version). Every
+      // write bumps _rev so late, older snapshots can be told apart.
       commit(id, expected, data, hash) {
         const ref = doc(notesCol, id);
         return runTransaction(db, async tx => {
           const snap = await tx.get(ref);
-          const cur = snap.exists() ? snap.data()._h : undefined;
-          if (cur !== undefined && cur !== expected && cur !== hash) return 'conflict';
-          tx.set(ref, { ...data, _h: hash, _srv: serverTimestamp() });
-          return 'ok';
+          const cur = snap.exists() ? snap.data() : null;
+          if (cur && cur._h !== undefined && cur._h !== expected && cur._h !== hash) return { ok: false };
+          const rev = ((cur && typeof cur._rev === 'number') ? cur._rev : 0) + 1;
+          tx.set(ref, { ...data, _h: hash, _rev: rev, _srv: serverTimestamp() });
+          return { ok: true, rev };
         }, { maxAttempts: 3 });
       },
     };
@@ -73,10 +76,19 @@ function start() {
     bridge.onPersist = null;
     ui.setUser(user);
     if (!user) return;
+    // First sync of this account on this device: keep a copy of the local notes
+    // in this browser before anything is merged into them.
+    const store = localBaseStore(user.uid);
+    if (!store.load()) {
+      try {
+        const backupKey = 'live-md-backup-before-sync:' + user.uid;
+        if (!localStorage.getItem(backupKey)) localStorage.setItem(backupKey, JSON.stringify({ at: new Date().toISOString(), notes: bridge.getNotes() }));
+      } catch {}
+    }
     engine = createEngine({
       bridge,
       transport: firestoreTransport(user.uid),
-      store: localBaseStore(user.uid),
+      store,
       onStatus: s => ui.setStatus(s),
     });
     bridge.onPersist = () => engine && engine.schedule();
