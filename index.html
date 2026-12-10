@@ -358,7 +358,7 @@ function noteSlug(text){return normalizeWikiName(text.replace(/^#{1,6}\s+/,'' ))
 function resolveWiki(raw){let target=normalizeWikiName(wikiTarget(raw));if(!target)return findNote();return notes.find(n=>!n.deleted&&!n.archived&&(normalizeWikiName(title(n))===target||normalizeWikiName(n.id)===target))||null}
 function openWiki(raw){let target=wikiTarget(raw),sectionPart=wikiSection(raw);if(!target&&!sectionPart)return;let note=resolveWiki(raw);
  if(!note){if(!confirm('Criar a nota "'+target+'"?'))return;note={id:uid(),md:'# '+target,createdAt:now(),updatedAt:now(),archived:false,deleted:false,pinned:false};notes.unshift(note);persist();renderNav()}
- if(note.id!==activeId){section='all';query='';$('search').value='';renderNav();choose(note.id)}
+ if(note.id!==activeId)goToNote(note);
  if(sectionPart)requestAnimationFrame(()=>jumpToSection(sectionPart));else $('paperScroll').scrollTop=0;
 }
 function persist(){try{localStorage.setItem(key,JSON.stringify(notes));window.__notesBridge?.onPersist?.();return true}catch(e){$('saveState').textContent='Falha ao salvar';return false}}
@@ -418,6 +418,9 @@ function saveView(){if(!hasLoaded)return;try{localStorage.setItem(key+'-view',JS
 // Files of a Mac folder (synced by the Mac helper): created here, but
 // renamed, archived and deleted only on the Mac.
 function newFile(fid){let fname=folderName(fid),name=(prompt('Nome do novo arquivo em '+fname+':')||'').trim().replace(/\.md$/i,'').replace(/[\/\\:]/g,'-').replace(/^\.+/,'').trim();if(!name)return;let path=name+'.md';if(notes.some(n=>n.src?.folder===fid&&n.src.path.toLowerCase()===path.toLowerCase())){toast('Já existe um arquivo com esse nome');return}let n={id:uid(),md:'',src:{folder:fid,name:fname,path},createdAt:now(),updatedAt:now(),archived:false,deleted:false,pinned:false};notes.unshift(n);query='';$('search').value='';persist();renderNav();choose(n.id);renderEditor(0,0,true);toast('Arquivo criado')}
+// Open a note from a link or a generator item: stay in the current section when it lists the note,
+// otherwise go to the note's own folder (a Mac file) or to all notes.
+function goToNote(note){if(!filtered().some(n=>n.id===note.id)){section=note.src?'folder:'+note.src.folder:'all';query='';$('search').value='';renderNav()}choose(note.id)}
 function changeSection(s){flush();section=s;query='';$('search').value='';renderNav();let n=filtered()[0];choose(n?.id||null);if(innerWidth<611)app.classList.remove('show-editor')}
 // A clicked smart tag lists every note with it (folder files included); the open note stays open.
 function showTag(name){const s='tag:'+String(name).toLowerCase();if(!s.slice(4))return;flush();section=s;query='';$('search').value='';renderNav();renderList();saveView();if(innerWidth<611)app.classList.remove('show-editor')}
@@ -1110,7 +1113,7 @@ function commitGen(indices,render=true){
 function genMarkEdited(first,last,oldRaw){for(let i=first;i<=last;i++){if(!lineData[i]?.info.gen||genPending.has(i))continue;genPending.set(i,i===first&&first===last?oldRaw:null)}}
 function genShift(line,removed,added){if(!genPending.size||removed===added)return;const next=[...genPending].filter(([k])=>k<=line||k>line+removed).map(([k,v])=>[k>line?k+added-removed:k,v]);genPending.clear();for(const [k,v] of next)genPending.set(k,v)}
 function genLeave(){if(!genPending.size||pointerDown||composing||compositionFinishing||rendering||!activeId)return;const s=selectionOffsets(),la=getLineAt(s.anchor).i,lf=getLineAt(s.focus).i,leave=[...genPending.keys()].filter(i=>i!==la&&i!==lf);if(leave.length)commitGen(leave)}
-function openGenItem(i){commitGen([i]);const l=lineData[i];if(!l?.info.gen)return;const t=genTitle(l.raw),note=t&&genFind(t);if(!note){toast('Escreva o título do item para gerar a nota');return}if(note.id!==activeId){section='all';query='';$('search').value='';renderNav();choose(note.id)}}
+function openGenItem(i){commitGen([i]);const l=lineData[i];if(!l?.info.gen)return;const t=genTitle(l.raw),note=t&&genFind(t);if(!note){toast('Escreva o título do item para gerar a nota');return}if(note.id!==activeId)goToNote(note)}
 function footnoteJump(id,fromRef){let match=fromRef?doc.match(new RegExp('^\\[\\^'+id.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\]:','m')):doc.match(new RegExp('\\[\\^'+id.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\](?!:)'));
  if(!match){toast('Referência [^'+id+'] não encontrada');return}const at=fromRef?match.index:match.index,idx=getLineAt(at).i;jumpToLine(idx)}
 function wikiCompletion(){if(!activeId||document.activeElement!==ed||composing){$('wikiSuggest').classList.add('hide');wikiCandidate=null;return}const selection=selectionOffsets(),pos=selection.focus;if(selection.anchor!==pos){$('wikiSuggest').classList.add('hide');wikiCandidate=null;return}
