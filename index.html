@@ -1166,8 +1166,9 @@ function footnoteJump(id,fromRef){let match=fromRef?doc.match(new RegExp('^\\[\\
  if(!match){toast('Referência [^'+id+'] não encontrada');return}const at=fromRef?match.index:match.index,idx=getLineAt(at).i;jumpToLine(idx)}
 function wikiCompletion(){if(!activeId||document.activeElement!==ed||composing){$('wikiSuggest').classList.add('hide');wikiCandidate=null;return}const selection=selectionOffsets(),pos=selection.focus;if(selection.anchor!==pos){$('wikiSuggest').classList.add('hide');wikiCandidate=null;return}
  const line=getLineAt(pos),prefix=doc.slice(line.start,pos);
- // ##… suggests smart tags in use (those starting with the typed text first, then the most used).
- const tagHit=line.info?.type!=='code'&&line.info?.type!=='fence'&&prefix.match(/(?:^|[\s(])##([\p{L}\p{N}_\/-]*)$/u);
+ // ##… suggests smart tags in use (those starting with the typed text first, then the most used),
+ // only while typing it: a caret that merely lands on a finished tag (click, arrows) opens nothing.
+ const tagHit=(lastKind==='typing'||lastKind==='delete')&&line.info?.type!=='code'&&line.info?.type!=='fence'&&prefix.match(/(?:^|[\s(])##([\p{L}\p{N}_\/-]*)$/u);
  if(tagHit){const q=tagHit[1].toLowerCase(),start=pos-tagHit[1].length-2,rest=doc.slice(pos).match(/^[\p{L}\p{N}_\/-]*/u)[0],end=pos+rest.length,count=new Map(),add=md=>{for(const t of smartNames({md}))count.set(t,(count.get(t)||0)+1)};for(const n of notes)if(!n.deleted&&n.id!==activeId)add(n.md);add(doc.slice(0,start)+' '+doc.slice(end));
   const list=[...count].filter(([t])=>t.includes(q)).sort((a,b)=>Number(b[0].startsWith(q))-Number(a[0].startsWith(q))||b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,8).map(([tag,n])=>({tag,count:n})),typed=(tagHit[1]+rest).toLowerCase();
   if(list.length&&typed&&!list.some(m=>m.tag===typed))list.push({tag:typed,create:true});
