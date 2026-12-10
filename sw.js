@@ -28,8 +28,10 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  // cache:'no-cache' revalidates with the server instead of reusing the browser's
+  // HTTP cache (GitHub Pages serves max-age=600, which delayed new deploys by up to 10 min).
   e.respondWith(
-    fetch(req)
+    fetch(req, { cache: 'no-cache' })
       .then(res => {
         if (res.ok) {
           const copy = res.clone();
