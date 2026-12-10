@@ -220,7 +220,7 @@ body.dark{--stg-purple:#a98bff;--stg-blue:#79a8ff;--stg-green:#5fd08a;--stg-oran
 .editor .table-line:not(.table-head) .md-table-cell{border-bottom:1px solid var(--line)}
 .editor .table-line .md-table-pipe{display:none}
 /* The spaces around a cell's text stay in the source but take no width, so wrapped text lines up. */
-.editor .table-line .md-cell-pad{font-size:0}
+.editor .table-line .md-cell-pad{font-size:0;display:inline-block;width:0;overflow:hidden;vertical-align:top}
 .editor .table-line.table-separator{height:2px;min-height:2px;margin:0;opacity:0;overflow:hidden}
 .editor .table-line.table-separator .md-content{height:1px;overflow:hidden}
 .editor .md-line.md-folded{display:none!important}
@@ -745,11 +745,18 @@ function selectionOffsets(){const s=window.getSelection();if(!s||!s.rangeCount||
 // The caret must never vanish while editing: a spot inside hidden markup (a closed link's
 // brackets, a table pipe) moves to the edge of that markup, the same text offset, where the
 // browser draws it on the visible text beside.
-function caretHidden(node){const el=node?.nodeType===3?node.parentElement:node;return !!el&&el!==ed&&ed.contains(el)&&!el.getClientRects().length}
+function caretHidden(node){const el=node?.nodeType===3?node.parentElement:node;return !!el&&el!==ed&&ed.contains(el)&&(!el.getClientRects().length||!!el.closest('.md-cell-pad'))}
+// Table rows: the caret only stands in a cell's text, never in a hidden pipe, an edge cell or the
+// |---| row. A spot outside goes to the nearest cell; with a direction (arrows), to the next cell
+// that way, then to the next or previous line.
+function tableSnap(p,dir=0){let line=getLineAt(p);for(let guard=0;guard<4&&line?.info?.type==='table';guard++){const cores=line.el.classList.contains('table-separator')?[]:[...line.el.querySelectorAll('.md-table-cell:not(.md-table-empty)')].map(c=>[+c.dataset.coreStart,+c.dataset.coreEnd]);
+ if(cores.some(([a,b])=>p>=a&&p<=b))return p;
+ if(cores.length){if(!dir){let best=p,d=Infinity;for(const [a,b] of cores){const x=p<a?a:b,dd=Math.abs(x-p);if(dd<d){d=dd;best=x}}return best}const c=dir>0?cores.find(([a])=>a>p):cores.findLast(([,b])=>b<p);if(c)return dir>0?c[0]:c[1]}
+ if((dir||1)>0){if(line.i+1>=lineData.length)return p;p=lineData[line.i+1].start}else{if(line.i===0)return p;p=lineData[line.i-1].start+lineData[line.i-1].raw.length}line=getLineAt(p)}return p}
 function visibleSpot(r){if(!r||!caretHidden(r.node))return r;const start=r.node.nodeType===3?r.node.parentElement:r.node,line=start.closest('.md-line');let h=start;while(h.parentElement&&h.parentElement!==line&&caretHidden(h.parentElement))h=h.parentElement;if(h===line||!h.parentNode)return r;
  let before=true;try{const rg=document.createRange();rg.setStart(h,0);rg.setEnd(r.node,r.offset);before=!rg.toString().length}catch{}
  const p=h.parentNode,i=Array.prototype.indexOf.call(p.childNodes,h);return{node:p,offset:before?i:i+1}}
-function locationFor(pos){return visibleSpot(locationInLine(pos))}
+function locationFor(pos){return visibleSpot(locationInLine(tableSnap(pos)))}
 // After the markup around the caret hides (the caret left a link, say), the native caret may sit
 // inside it: put it back on a visible spot.
 // It also lands where the text offset says: a caret placed before the markers showed may sit past them.
@@ -1098,7 +1105,7 @@ function goVertical(dir,extend){
  keepNavigationCaretVisible(next);
 }
 function nextVisibleChar(pos,dir){
- let p=Math.max(0,Math.min(doc.length,pos+dir));
+ let p=tableSnap(Math.max(0,Math.min(doc.length,pos+dir)),dir);
  // Delimiters are walked one character at a time (Floresta|]] → Floresta]|]): stepping into a
  // token reveals its markers, so every step lands on a visible character.
  let line=getLineAt(p);
