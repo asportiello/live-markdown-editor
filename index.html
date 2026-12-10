@@ -636,7 +636,10 @@ function renderNav(){const own=notes.filter(n=>!n.src),masters=notes.filter(n=>!
 const foldedLists=new Set((()=>{try{return JSON.parse(localStorage.getItem(key+'-folds'))||[]}catch{return []}})());
 function toggleListFold(id){if(foldedLists.has(id))foldedLists.delete(id);else foldedLists.add(id);try{localStorage.setItem(key+'-folds',JSON.stringify([...foldedLists]))}catch{}renderList()}
 function listTree(a){const byId=new Map(a.map(n=>[n.id,n])),kids=new Map();
- const parentOf=n=>{const seen=new Set([n.id]);let p=n.generatedFrom;while(p&&byId.has(p)){if(seen.has(p))return null;seen.add(p);p=byId.get(p).generatedFrom}return byId.has(n.generatedFrom)?n.generatedFrom:null};
+ // A generated note sits under the master list that holds its item now (it follows the item
+ // when the item moves to another list), not under the list that first made it.
+ const home=n=>{if(isMaster(n))return null;for(const p of genEntry(n)?.parents||[])if(p.list!==n.id&&byId.has(p.list))return p.list;return null};
+ const parentOf=n=>{const seen=new Set([n.id]);let p=home(n);while(p&&byId.has(p)){if(seen.has(p))return null;seen.add(p);p=home(byId.get(p))}return home(n)};
  const roots=[];for(const n of a){const p=parentOf(n);if(p){if(!kids.has(p))kids.set(p,[]);kids.get(p).push(n)}else roots.push(n)}
  const latest=new Map(),last=n=>{if(latest.has(n.id))return latest.get(n.id);let t=+new Date(n.updatedAt)||0;for(const c of kids.get(n.id)||[])t=Math.max(t,last(c));latest.set(n.id,t);return t};
  const order=x=>x.slice().sort((p,q)=>Number(isMaster(q))-Number(isMaster(p))||Number(q.pinned)-Number(p.pinned)||last(q)-last(p)),out=[];
@@ -1393,7 +1396,7 @@ function genCommitLine(raw,before,at=-1){
  // Editing the text of an item whose note this list generated renames that note,
  // unless another item here still stands for the old title.
  const stillUsed=ot&&doc.split('\n').some((l,k)=>k!==at&&normalizeWikiName(genTitle(l))===normalizeWikiName(ot));
- if(prev&&!stillUsed&&prev.generatedFrom===activeId&&prev.id!==activeId){
+ if(prev&&!stillUsed&&(prev.generatedFrom===activeId||!genEntry(prev))&&prev.id!==activeId){prev.generatedFrom=activeId;
   // A file in a Mac folder is renamed (same subfolder), never over another file.
   if(prev.src){const path=genFilePath(prev.src.path,t);if(path&&!notes.some(o=>o!==prev&&!o.deleted&&o.src?.folder===prev.src.folder&&o.src.path.toLowerCase()===path.toLowerCase())){const oldSrc=prev.src;prev.src={...prev.src,path};if(genFind(t)===prev){prev.updatedAt=now();for(const other of notes)if(other.id!==activeId&&other.id!==prev.id&&!other.src)other.md=rewriteWikiLinks(other.md,ot,t);out.renamed=prev;return out}prev.src=oldSrc}}
   else{
