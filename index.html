@@ -217,11 +217,12 @@ body.dark{--stg-purple:#a98bff;--stg-blue:#79a8ff;--stg-green:#5fd08a;--stg-oran
 .editor .table-line.table-separator{height:2px;min-height:2px;margin:0;opacity:0;overflow:hidden}
 .editor .table-line.table-separator .md-content{height:1px;overflow:hidden}
 .editor .md-line.md-folded{display:none!important}
-.editor .md-line .fold-handle{display:none;position:absolute;left:-24px;top:2px;width:20px;height:24px;color:var(--accent);border:0;background:transparent;cursor:pointer;line-height:1;font-size:13px;padding:0}
-.editor .md-line:hover>.fold-handle,.editor .md-line>.fold-handle.is-folded,.editor .md-line:focus-within>.fold-handle{display:block}
+/* Always there (invisible) so the pointer can reach it: hovering the handle shows it; it fades out late. */
+.editor .md-line .fold-handle{display:block;opacity:0;transition:opacity .15s ease .35s;position:absolute;left:-26px;top:0;width:24px;height:28px;color:var(--accent);border:0;background:transparent;cursor:pointer;line-height:1;font-size:13px;padding:0}
+.editor .md-line:hover>.fold-handle,.editor .md-line>.fold-handle.is-folded,.editor .md-line:focus-within>.fold-handle,.editor .md-line>.fold-handle:focus-visible{opacity:1;transition-delay:0s}
 .editor .md-line>.fold-handle:before{content:'⌄'}
 .editor .md-line>.fold-handle.is-folded:before{content:'▸'}
-.editor .md-line.foldable-list>.fold-handle{left:calc(-17px + var(--nest,0)*25px);z-index:3}
+.editor .md-line.foldable-list>.fold-handle{left:calc(-17px + var(--nest,0)*25px);top:2px;width:20px;height:24px;z-index:3}
 .editor .md-line.quote-callout{font-style:normal;background:var(--accentweak);border-left-width:4px;padding-right:12px;color:var(--ink)}
 .editor .md-line.quote-callout .callout-badge{font-weight:800;font-size:11px;color:var(--accent);letter-spacing:.7px}
 .editor .md-line.footnote-line{font-size:12.5px;color:var(--muted);padding-left:15px;border-left:2px solid var(--line)}
