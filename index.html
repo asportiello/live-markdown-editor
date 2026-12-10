@@ -58,6 +58,13 @@ body.reading .editor .kind-link>.md-token-body{cursor:pointer}
 .editor .kind-italic>.md-token-body{font-style:italic}
 .editor .kind-strike>.md-token-body{text-decoration:line-through;color:var(--muted)}
 .editor .kind-highlight>.md-token-body{background:#f9e4a0;color:#49392a;border-radius:3px;box-decoration-break:clone;padding:0 2px}
+body .editor .kind-highlight[class*=" hl-"]>.md-token-body{color:inherit}
+body .editor .kind-highlight.hl-red>.md-token-body{background:rgba(239,68,68,.26)}
+body .editor .kind-highlight.hl-orange>.md-token-body{background:rgba(249,138,36,.28)}
+body .editor .kind-highlight.hl-yellow>.md-token-body{background:rgba(245,200,40,.36)}
+body .editor .kind-highlight.hl-green>.md-token-body{background:rgba(52,184,96,.26)}
+body .editor .kind-highlight.hl-blue>.md-token-body{background:rgba(56,128,246,.26)}
+body .editor .kind-highlight.hl-purple>.md-token-body{background:rgba(150,82,240,.28)}
 .editor .kind-code>.md-token-body{background:var(--accentweak);border-radius:5px;padding:2px 4px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.91em;color:var(--accent)}
 .editor .kind-link>.md-token-body{color:var(--accent);text-decoration:underline;text-underline-offset:3px;cursor:text}
 .editor .kind-image>.md-token-body{color:var(--accent);border-bottom:1px dotted var(--accent)}
@@ -303,7 +310,9 @@ function openWiki(raw){let target=wikiTarget(raw),sectionPart=wikiSection(raw);i
 function persist(){try{localStorage.setItem(key,JSON.stringify(notes));window.__notesBridge?.onPersist?.();return true}catch(e){$('saveState').textContent='Falha ao salvar';return false}}
 function toast(s){let a=$('toast');a.textContent=s;a.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>a.classList.remove('show'),2300)}
 function tags(n){return [...new Set([...((n?.md||'').matchAll(/(?:^|\s)#([\p{L}\p{N}][\p{L}\p{N}_\/-]*)/gu))].map(m=>m[1].toLowerCase()))]}
-function plain(s){return s.replace(/^\s{0,3}#{1,6}\s+/,'').replace(/^\s*(?:[-+*]|\d+[.)]|\[-\])\s+(?:\[[ xX]\]\s*)?/,'').replace(/\*\*|__|~~|==|`|\*/g,'').replace(/\[([^\]]+)\]\([^)]+\)/g,'$1').trim()}
+// Colored highlights, as in Bear: ==🟣text== (the emoji is part of the hidden marker).
+const HL_COLORS={'🔴':'red','🟠':'orange','🟡':'yellow','🟢':'green','🔵':'blue','🟣':'purple'},HL_COLOR=/^(?:🔴|🟠|🟡|🟢|🔵|🟣)/u;
+function plain(s){return s.replace(/==(?:🔴|🟠|🟡|🟢|🔵|🟣)/gu,'==').replace(/^\s{0,3}#{1,6}\s+/,'').replace(/^\s*(?:[-+*]|\d+[.)]|\[-\])\s+(?:\[[ xX]\]\s*)?/,'').replace(/\*\*|__|~~|==|`|\*/g,'').replace(/\[([^\]]+)\]\([^)]+\)/g,'$1').trim()}
 function title(n){if(n?.src)return n.src.path.split('/').pop().replace(/\.md$/i,'')||'Sem título';return n?plain(n.md.split('\n').find(l=>l.trim())||'').slice(0,96)||'Sem título':'Sem título'}
 function preview(n){return n.md.split('\n').map(plain).filter(Boolean).slice(n.src?0:1,n.src?2:3).join(' · ').slice(0,145)}
 function shortDate(s){let d=new Date(s),x=new Date();return d.toDateString()===x.toDateString()?'Hoje':d.toLocaleDateString('pt-BR',{day:'2-digit',month:'short'})}
@@ -419,7 +428,7 @@ function inlineToDOM(parent,source,base,sel,depth=0){let buf='',bufBase=0;
  let wiki=rem.match(/^\[\[([^\]\n]+)\]\]/);
  if(wiki){token('wiki','[[',wiki[1],']]',abs,false);let el=parent.lastElementChild;let target=wikiTarget(wiki[1]);el.dataset.wiki=wiki[1];if(wiki[1].includes('|')){let parts=wiki[1].split('|');let mid=el.querySelector('.md-token-body');mid.replaceChildren(mk('span','wiki-targetpart',parts.slice(0,-1).join('|')+'|'),mk('span','wiki-alias',parts.at(-1)))}el.title='Clique para abrir '+target+' · Alt+clique para editar';el.classList.toggle('wiki-missing',!resolveWiki(wiki[1]));i+=wiki[0].length;continue}
  let link=rem.match(/^(!?)\[([^\]\n]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+)\)/);if(link){token(link[1]?'image':'link',link[1]+'[',link[2],']('+link[3]+')',abs,!link[1]);i+=link[0].length;continue}
- let hit=false;for(let [m,k] of [['**','bold'],['__','bold'],['~~','strike'],['==','highlight'],['`','code'],['*','italic'],['_','italic']]){if(!rem.startsWith(m))continue;if(m==='_'&&(i>0&&/[\p{L}\p{N}]/u.test(source[i-1])))continue;let end=findInlineClose(source,i,m);if(end<=i+m.length||source.slice(i+m.length,end).includes('\n'))continue;token(k,m,source.slice(i+m.length,end),m,abs,k!=='code');i=end+m.length;hit=true;break}if(hit)continue;
+ let hit=false;for(let [m,k] of [['**','bold'],['__','bold'],['~~','strike'],['==','highlight'],['`','code'],['*','italic'],['_','italic']]){if(!rem.startsWith(m))continue;if(m==='_'&&(i>0&&/[\p{L}\p{N}]/u.test(source[i-1])))continue;let end=findInlineClose(source,i,m);if(end<=i+m.length||source.slice(i+m.length,end).includes('\n'))continue;let open=m,kk=k,inner=source.slice(i+m.length,end);if(k==='highlight'){const c=inner.match(HL_COLOR);if(c&&c[0].length<inner.length){open=m+c[0];inner=inner.slice(c[0].length);kk='highlight hl-'+HL_COLORS[c[0]]}}token(kk,open,inner,m,abs,k!=='code');i=end+m.length;hit=true;break}if(hit)continue;
  let tag=rem.match(/^#[\p{L}\p{N}][\p{L}\p{N}_\/-]*/u);if(tag&&(i===0||/\s|\(/.test(source[i-1]))){emit();parent.appendChild(mk('span','hash-tag',tag[0]));i+=tag[0].length;continue}
  buf+=source[i++];}
  emit();}
