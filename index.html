@@ -438,7 +438,7 @@ body.kot-dragging iframe{pointer-events:none}
 .app.kot-open~.formatbar{left:calc(188px + 270px + (100vw - 188px - 270px - var(--kot,400px)) / 2)}
 .app.kot-open.nav-collapsed~.formatbar{left:calc(270px + (100vw - 270px - var(--kot,400px)) / 2)}
 }
-.hover-pop{position:fixed;z-index:60;width:min(430px,calc(100vw - 24px));max-height:min(380px,calc(100vh - 24px));overflow:auto;overscroll-behavior:contain;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:14px 20px 12px;cursor:pointer;animation:hoverIn .12s ease-out}
+.hover-pop{position:fixed;z-index:60;box-sizing:border-box;width:min(430px,calc(100vw - 24px));max-height:min(420px,calc(100vh - 24px));overflow:auto;overscroll-behavior:contain;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:14px 20px 12px;cursor:pointer;animation:hoverIn .12s ease-out}
 @keyframes hoverIn{from{opacity:0;transform:translateY(3px)}}
 .hover-folder{font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
 .hover-title{font-size:19px;font-weight:760;letter-spacing:-.2px;line-height:1.3;margin-bottom:8px}
@@ -446,7 +446,7 @@ body.kot-dragging iframe{pointer-events:none}
 .hover-pop .meta-tag{font-size:11.5px;padding:5px 9px 5px 7px}
 .hover-pop .meta-parent{font-size:11px;padding:4px 8px 4px 7px}
 .hover-pop .editor{min-height:0;zoom:.86}
-.hover-kot{height:0;overflow:hidden;margin:0 -20px;transition:height .2s ease}
+.hover-kot{height:0;overflow:hidden;margin:0 -20px}
 .hover-kot.ready{height:230px;margin:2px -20px 12px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);cursor:grab}
 .hover-kot iframe{display:block;width:100%;height:230px;border:0;background:#ebe3dc}
 .hover-empty,.hover-more{font-size:12px;color:var(--muted);font-style:italic}
@@ -1589,9 +1589,11 @@ function hoverShow(el){const n=hoverNote(el);if(!n||n.deleted)return;const level
  const meta=mk('div','paper-meta');renderPaperMeta(n,meta);if(!meta.classList.contains('hide'))pop.appendChild(meta);
  const k3=kotHoverBox(n);if(k3)pop.appendChild(k3);
  const body=n.md.trim()?previewDOM(n.md):mk('div','hover-empty','Nota vazia');pop.appendChild(body);
- document.body.appendChild(pop);pop._anchor=el.getBoundingClientRect();hoverPlace(pop);hov.pops.push({el:pop,anchor:el,id:n.id})}
+ document.body.appendChild(pop);pop._anchor=el.getBoundingClientRect();hoverPlace(pop);
+ // Whatever changes its size later (the 3D view opening, images loading), it stays inside the window.
+ if(window.ResizeObserver)new ResizeObserver(()=>{if(pop.isConnected)hoverPlace(pop)}).observe(pop);hov.pops.push({el:pop,anchor:el,id:n.id})}
 // Below the link (above it when there is no room), inside the window; again when the 3D view grows it.
-function hoverPlace(pop){const r=pop._anchor,w=pop.offsetWidth,h=pop.offsetHeight;let x=Math.min(innerWidth-w-12,Math.max(12,r.left)),y=r.bottom+8;if(y+h>innerHeight-12)y=r.top-h-8>12?r.top-h-8:Math.max(12,innerHeight-h-12);pop.style.left=x+'px';pop.style.top=y+'px'}
+function hoverPlace(pop){const r=pop._anchor,M=12,w=pop.offsetWidth,h=pop.offsetHeight;let x=Math.min(innerWidth-w-M,Math.max(M,r.left)),y=r.bottom+8;if(y+h>innerHeight-M)y=r.top-h-8>=M?r.top-h-8:innerHeight-h-M;y=Math.max(M,Math.min(y,innerHeight-h-M));x=Math.max(M,x);pop.style.left=x+'px';pop.style.top=y+'px'}
 // With the Kingdom of Tales plugin on, a note that is a game asset shows it in 3D in its preview.
 function kotHoverBox(n){if(!kot?.on||innerWidth<WS_MIN||kotTouch())return null;const t=title(n).trim(),known=kot.known.get(t);if(!t||known===null)return null;
  const box=mk('div','hover-kot'+(known?' ready':'')),f=document.createElement('iframe');f.setAttribute('sandbox','allow-scripts allow-same-origin');f.setAttribute('allow','local-network-access; local-network; loopback-network');f.setAttribute('referrerpolicy','no-referrer');f.title='Asset 3D de '+t;
