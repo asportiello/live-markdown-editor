@@ -66,6 +66,14 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 .editor .md-line.list-line>.md-task-glyph.checked:before{content:'✓';font-size:12px;font-weight:800;line-height:1}
 .editor .md-line.line-task:has(>.md-task-glyph.checked)>.md-content{color:var(--muted);text-decoration:line-through}
 .editor .md-line.list-line.md-active>.md-task-glyph{display:none}
+/* Generator list (`+ ` items): every bullet is a note. The diamond opens it. */
+.editor .md-line.list-line>.md-gen-glyph{position:absolute;left:calc(0px + var(--nest,0)*25px);top:4px;width:19px;height:21px;border:0;border-radius:5px;background:transparent;color:var(--accent);cursor:pointer;padding:0;display:inline-flex;align-items:center;justify-content:center;opacity:.9}
+.editor .md-line.list-line>.md-gen-glyph:before{content:'';width:8px;height:8px;border:1.6px solid currentColor;border-radius:2px;transform:rotate(45deg)}
+.editor .md-line.list-line>.md-gen-glyph.is-linked:before{background:currentColor}
+.editor .md-line.list-line>.md-gen-glyph:hover{background:color-mix(in srgb,var(--accent) 16%,transparent);opacity:1}
+.editor .md-line.list-line.md-active>.md-gen-glyph{display:none}
+.editor .md-line.line-gen .kind-wiki>.md-token-body{color:inherit;text-decoration:none;cursor:text}
+.editor .md-line.line-gen .kind-wiki.wiki-missing>.md-token-body{text-decoration:underline dotted color-mix(in srgb,var(--accent) 55%,transparent);text-underline-offset:3px}
 /* Reveal list syntax in the existing gutter, never in the text flow.
    The body of the item must retain exactly the same x position on focus. */
 /* Keep the complete Markdown prefix in DOM textContent (source of truth).
@@ -213,7 +221,7 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
  <div id="findReplaceRow" class="find-replace hide"><input id="noteReplace" type="text" placeholder="Substituir por" aria-label="Substituir por"/><button id="findReplaceOne">Substituir</button><button id="findReplaceAll">Substituir tudo</button></div>
  </section><aside id="outlinePanel" class="outline-panel hide" aria-label="Sumário e backlinks"><header><strong>Navegação</strong><button id="outlineClose" title="Fechar">×</button></header><div class="outline-tabs"><button data-outline="headings" class="selected">Sumário</button><button data-outline="backlinks">Backlinks</button></div><div id="outlineContent" class="outline-content"></div></aside><div id="wikiSuggest" class="wiki-suggest hide" role="listbox" aria-label="Sugerir nota"></div><footer class="editor-footer"><span id="footerHelp">Markdown é a fonte <span style="color:var(--accent)">●</span> clique no termo formatado para revelar os sinais</span><span class="right"><span id="wordCount">0 palavras</span><span id="charCount">0 caracteres</span></span></footer></main>
 </div>
-<div class="formatbar" id="formatbar" aria-label="Barra de formatação"><button data-cmd="heading" title="Título"><span style="font-size:16px;font-weight:800">H<span style="font-size:9px">▾</span></span></button><span class="format-sep"></span><button data-cmd="bold" title="Negrito (Ctrl/⌘+B)"><b>B</b></button><button data-cmd="italic" title="Itálico (Ctrl/⌘+I)"><i>I</i></button><button data-cmd="strike" title="Riscado"><s>S</s></button><button data-cmd="mark" title="Destacar"><span class="ico" data-icon="highlighter"></span></button><button data-cmd="code" title="Código"><span class="ico" data-icon="code"></span></button><span class="format-sep"></span><button data-cmd="bullets" title="Lista"><span class="ico" data-icon="list"></span></button><button data-cmd="numbers" title="Lista numerada"><span class="ico" data-icon="list-ordered"></span></button><button data-cmd="todo" title="Checklist"><span class="ico" data-icon="list-check"></span></button><button data-cmd="quote" title="Citação" class="hide-small"><span class="ico" data-icon="quote"></span></button><span class="format-sep"></span><button data-cmd="link" title="Inserir link"><span class="ico" data-icon="link"></span></button><button data-cmd="hr" title="Linha divisória" class="hide-small"><span class="ico" data-icon="minus"></span></button><button data-cmd="image" title="Adicionar imagem" class="hide-small"><span class="ico" data-icon="image"></span></button><span class="format-sep"></span><button data-cmd="table" title="Inserir tabela">▦</button><button data-cmd="footnote" title="Inserir nota de rodapé">⁽¹⁾</button><button data-cmd="math" title="Inserir equação em bloco" class="hide-small">∑</button></div>
+<div class="formatbar" id="formatbar" aria-label="Barra de formatação"><button data-cmd="heading" title="Título"><span style="font-size:16px;font-weight:800">H<span style="font-size:9px">▾</span></span></button><span class="format-sep"></span><button data-cmd="bold" title="Negrito (Ctrl/⌘+B)"><b>B</b></button><button data-cmd="italic" title="Itálico (Ctrl/⌘+I)"><i>I</i></button><button data-cmd="strike" title="Riscado"><s>S</s></button><button data-cmd="mark" title="Destacar"><span class="ico" data-icon="highlighter"></span></button><button data-cmd="code" title="Código"><span class="ico" data-icon="code"></span></button><span class="format-sep"></span><button data-cmd="bullets" title="Lista"><span class="ico" data-icon="list"></span></button><button data-cmd="numbers" title="Lista numerada"><span class="ico" data-icon="list-ordered"></span></button><button data-cmd="todo" title="Checklist"><span class="ico" data-icon="list-check"></span></button><button data-cmd="generate" title="Lista geradora de notas: cada item vira uma nota"><span class="ico" data-icon="list-notes"></span></button><button data-cmd="quote" title="Citação" class="hide-small"><span class="ico" data-icon="quote"></span></button><span class="format-sep"></span><button data-cmd="link" title="Inserir link"><span class="ico" data-icon="link"></span></button><button data-cmd="hr" title="Linha divisória" class="hide-small"><span class="ico" data-icon="minus"></span></button><button data-cmd="image" title="Adicionar imagem" class="hide-small"><span class="ico" data-icon="image"></span></button><span class="format-sep"></span><button data-cmd="table" title="Inserir tabela">▦</button><button data-cmd="footnote" title="Inserir nota de rodapé">⁽¹⁾</button><button data-cmd="math" title="Inserir equação em bloco" class="hide-small">∑</button></div>
 <div id="moreMenu" class="dropdown"><button data-option="export"><span class="ico" data-icon="download"></span>Exportar .md</button><button data-option="copy"><span class="ico" data-icon="copy"></span>Copiar Markdown</button><button data-option="import"><span class="ico" data-icon="upload"></span>Importar .md</button><button data-option="rename"><span class="ico" data-icon="square-pen"></span>Renomear nota</button><button data-option="tableAddRow">+ Linha na tabela</button><button data-option="tableRemoveRow">− Linha na tabela</button><button data-option="tableAddCol">+ Coluna na tabela</button><button data-option="tableRemoveCol">− Coluna na tabela</button><hr><button data-option="pin"><span class="ico" data-icon="pin"></span><span id="pinMenuText">Fixar nota</span></button><button data-option="archive"><span class="ico" data-icon="archive"></span><span id="archiveMenuText">Arquivar nota</span></button><button data-option="delete" class="danger"><span class="ico" data-icon="trash-2"></span><span id="deleteMenuText">Mover para lixeira</span></button></div>
 <div id="headingMenu" class="dropdown"><button data-level="h1">H1 — Título principal</button><button data-level="h2">H2 — Título de seção</button><button data-level="h3">H3 — Subtítulo</button><button data-level="p">Parágrafo</button><button data-level="pre">Bloco de código</button></div>
 <div class="toast" id="toast" aria-live="polite"></div>
@@ -225,7 +233,7 @@ const $=id=>document.getElementById(id);
 const ed=$('editor'), app=$('app'), key='bear-live-notes-v4', oldKey='bear-live-notes-v3';
 const ICON={
  'file-text':'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/>',
- calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',pin:'<path d="m16 3 5 5-4 1-4 4-1 4-5-5 4-1 4-4zM7 17l-4 4"/>',tag:'<path d="M20.6 13.4 13 21 3 11V3h8l9.6 9.6a1 1 0 0 1 0 .8Z"/><circle cx="7.5" cy="7.5" r="1"/>',archive:'<rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v12h14V8M10 12h4"/>','trash-2':'<path d="M3 6h18M8 6V4h8v2M5 6l1 15h12l1-15M10 10v7M14 10v7"/>',moon:'<path d="M20.9 13a9 9 0 0 1-9.9-9.9A9 9 0 1 0 20.9 13Z"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m0 16v2"/>',upload:'<path d="M12 16V3m-5 5 5-5 5 5M4 16v4h16v-4"/>',download:'<path d="M12 3v13m-5-5 5 5 5-5M4 17v4h16v-4"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>','square-pen':'<path d="M12 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M16 4l4 4-9 9-4 1 1-4z"/>',menu:'<path d="M4 6h16M4 12h16M4 18h16"/>','chevron-left':'<path d="m15 18-6-6 6-6"/>',ellipsis:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',highlighter:'<path d="m4 17 6-6 5 5-6 6H4zM10 11l7-7 4 4-6 8M3 22h18"/>',code:'<path d="m8 8-4 4 4 4m8-8 4 4-4 4m-3-13-2 18"/>',list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>','list-ordered':'<path d="M10 6h11M10 12h11M10 18h11M4 5h1v4M3 13c0-2 4-2 4 0s-4 2-4 4h4"/>','list-check':'<path d="M10 6h11M10 12h11M10 18h11M3 6l1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2"/>',quote:'<path d="M3 11h7v8H3v-8m11 0h7v8h-7v-8M3 11c0-5 2-7 7-7m4 7c0-5 2-7 7-7"/>',link:'<path d="M10 13a5 5 0 0 0 7.1 0l3-3a5 5 0 0 0-7.1-7.1l-1.7 1.7M14 11a5 5 0 0 0-7.1 0l-3 3a5 5 0 0 0 7.1 7.1l1.7-1.7"/>',minus:'<path d="M4 12h16"/>',image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',copy:'<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>'};
+ calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',pin:'<path d="m16 3 5 5-4 1-4 4-1 4-5-5 4-1 4-4zM7 17l-4 4"/>',tag:'<path d="M20.6 13.4 13 21 3 11V3h8l9.6 9.6a1 1 0 0 1 0 .8Z"/><circle cx="7.5" cy="7.5" r="1"/>',archive:'<rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v12h14V8M10 12h4"/>','trash-2':'<path d="M3 6h18M8 6V4h8v2M5 6l1 15h12l1-15M10 10v7M14 10v7"/>',moon:'<path d="M20.9 13a9 9 0 0 1-9.9-9.9A9 9 0 1 0 20.9 13Z"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m0 16v2"/>',upload:'<path d="M12 16V3m-5 5 5-5 5 5M4 16v4h16v-4"/>',download:'<path d="M12 3v13m-5-5 5 5 5-5M4 17v4h16v-4"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>','square-pen':'<path d="M12 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M16 4l4 4-9 9-4 1 1-4z"/>',menu:'<path d="M4 6h16M4 12h16M4 18h16"/>','chevron-left':'<path d="m15 18-6-6 6-6"/>',ellipsis:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',highlighter:'<path d="m4 17 6-6 5 5-6 6H4zM10 11l7-7 4 4-6 8M3 22h18"/>',code:'<path d="m8 8-4 4 4 4m8-8 4 4-4 4m-3-13-2 18"/>',list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>','list-ordered':'<path d="M10 6h11M10 12h11M10 18h11M4 5h1v4M3 13c0-2 4-2 4 0s-4 2-4 4h4"/>','list-check':'<path d="M10 6h11M10 12h11M10 18h11M3 6l1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2"/>','list-notes':'<path d="M11 6h10M11 12h10M11 18h10M5 3.6 7.4 6 5 8.4 2.6 6zM5 9.6 7.4 12 5 14.4 2.6 12zM5 15.6 7.4 18 5 20.4 2.6 18z"/>',quote:'<path d="M3 11h7v8H3v-8m11 0h7v8h-7v-8M3 11c0-5 2-7 7-7m4 7c0-5 2-7 7-7"/>',link:'<path d="M10 13a5 5 0 0 0 7.1 0l3-3a5 5 0 0 0-7.1-7.1l-1.7 1.7M14 11a5 5 0 0 0-7.1 0l-3 3a5 5 0 0 0 7.1 7.1l1.7-1.7"/>',minus:'<path d="M4 12h16"/>',image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',copy:'<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>'};
 function icons(){document.querySelectorAll('[data-icon]').forEach(e=>{e.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+(ICON[e.dataset.icon]||ICON['file-text'])+'</svg>'})}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8),now=()=>new Date().toISOString(),escapeHtml=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function convertOldHtml(html){let root=document.createElement('div');root.innerHTML=html||'';let res=[];
@@ -271,7 +279,7 @@ function renderChrome(){let n=findNote();$('paper').classList.toggle('hide',!n);
 function countWords(){let t=doc.replace(/(?:^|\n)\s{0,3}#{1,6}\s/g,'').replace(/\*\*|~~|==|\[.\]\s|`/g,'').trim(),words=t?t.split(/\s+/).length:0;$('wordCount').textContent=words+' '+(words===1?'palavra':'palavras');$('charCount').textContent=doc.length+' caracteres'}
 function flush(){clearTimeout(savedTimer);let n=findNote();if(n&&!n.deleted){n.md=doc;persist()}}
 function changed(){let n=findNote();if(!n||n.deleted)return;if(!$('findPanel').classList.contains('hide'))findAllInNote();n.md=doc;n.updatedAt=now();$('saveState').textContent='Salvando…';countWords();clearTimeout(savedTimer);savedTimer=setTimeout(()=>{persist();renderNav();renderList();renderChrome();$('saveState').textContent='Salvo'},360)}
-function choose(id){if(hasLoaded)flush();activeId=id;doc=findNote()?.md||'';hasLoaded=true;history=[];redo=[];selectionState={anchor:0,focus:0};menuSelection=null;$('findPanel').classList.add('hide');ed.replaceChildren();renderEditor(0,0,false);renderList();renderChrome();$('paperScroll').scrollTop=0;wikiCandidate=null;$('wikiSuggest').classList.add('hide');if(!$('outlinePanel').classList.contains('hide'))renderOutline();app.classList.add('show-editor');$('nav').classList.remove('open')}
+function choose(id){if(hasLoaded&&genPending.size)commitGen([...genPending.keys()],false);genPending.clear();if(hasLoaded)flush();activeId=id;doc=findNote()?.md||'';hasLoaded=true;history=[];redo=[];selectionState={anchor:0,focus:0};menuSelection=null;$('findPanel').classList.add('hide');ed.replaceChildren();renderEditor(0,0,false);renderList();renderChrome();$('paperScroll').scrollTop=0;wikiCandidate=null;$('wikiSuggest').classList.add('hide');if(!$('outlinePanel').classList.contains('hide'))renderOutline();app.classList.add('show-editor');$('nav').classList.remove('open')}
 function changeSection(s){flush();section=s;query='';$('search').value='';renderNav();let n=filtered()[0];choose(n?.id||null);if(innerWidth<611)app.classList.remove('show-editor')}
 function newNote(){flush();let n={id:uid(),md:'# ',createdAt:now(),updatedAt:now(),archived:false,deleted:false,pinned:false};notes.unshift(n);section='all';query='';$('search').value='';persist();renderNav();choose(n.id);renderEditor(2,2,true);toast('Nota criada')}
 // Every character in the DOM comes from Markdown source. Display-only symbols do not contribute text.
@@ -356,7 +364,7 @@ function inlineToDOM(parent,source,base,sel,depth=0){let buf='',bufBase=0;
  buf+=source[i++];}
  emit();}
 function blockInfo(raw,inCode){let heading=raw.match(/^(#{1,6})([ \t]+)(.*)$/),task=raw.match(/^([ \t]*)([-*+]|\d+[.)])([ \t]+)(\[([ xX])\]([ \t]+))(.*)$/),list=raw.match(/^([ \t]*)([-*+]|\d+[.)])([ \t]+)(.*)$/),quote=raw.match(/^((?:[ \t]{0,3}>[ \t]?)+)(.*)$/),fence=raw.match(/^\s{0,3}(```+|~~~+).*$/);
- if(fence)return{type:'fence',prefix:'',body:raw,openFence:true,language:(raw.match(/^\s{0,3}(?:```+|~~~+)\s*([\w+-]*)/)||[])[1]||''};if(inCode)return{type:'code',prefix:'',body:raw};if(heading)return{type:'heading',level:heading[1].length,prefix:heading[1]+heading[2],body:heading[3]};if(task)return{type:'task',indent:task[1].length,marker:task[2],checked:task[5].toLowerCase()==='x',prefix:task[0].slice(0,task[0].length-task[7].length),body:task[7]};if(list)return{type:/\d/.test(list[2][0])?'ordered':'bullet',indent:list[1].length,marker:list[2],prefix:list[1]+list[2]+list[3],body:list[4]};if(quote)return{type:'quote',prefix:quote[1],body:quote[2],depth:(quote[1].match(/>/g)||[]).length,callout:/^\[![a-z]+\]/i.test(quote[2])};if(/^\[\^[^\]]+\]:/.test(raw))return{type:'footnote',prefix:'',body:raw};if(/^\s{0,3}(?:(?:-\s*){3,}|(?:\*\s*){3,}|(?:_\s*){3,})$/.test(raw))return{type:'divider',prefix:'',body:raw};return{type:'plain',prefix:'',body:raw}}
+ if(fence)return{type:'fence',prefix:'',body:raw,openFence:true,language:(raw.match(/^\s{0,3}(?:```+|~~~+)\s*([\w+-]*)/)||[])[1]||''};if(inCode)return{type:'code',prefix:'',body:raw};if(heading)return{type:'heading',level:heading[1].length,prefix:heading[1]+heading[2],body:heading[3]};if(task)return{type:'task',indent:task[1].length,marker:task[2],checked:task[5].toLowerCase()==='x',prefix:task[0].slice(0,task[0].length-task[7].length),body:task[7]};if(list)return{type:/\d/.test(list[2][0])?'ordered':'bullet',gen:list[2]==='+',indent:list[1].length,marker:list[2],prefix:list[1]+list[2]+list[3],body:list[4]};if(quote)return{type:'quote',prefix:quote[1],body:quote[2],depth:(quote[1].match(/>/g)||[]).length,callout:/^\[![a-z]+\]/i.test(quote[2])};if(/^\[\^[^\]]+\]:/.test(raw))return{type:'footnote',prefix:'',body:raw};if(/^\s{0,3}(?:(?:-\s*){3,}|(?:\*\s*){3,}|(?:_\s*){3,})$/.test(raw))return{type:'divider',prefix:'',body:raw};return{type:'plain',prefix:'',body:raw}}
 function renderEditor(a=selectionState.anchor,b=selectionState.focus,focus=false){if(composing||compositionFinishing)return;rendering=true;const previousRows=[...ed.children];selectionState={anchor:a,focus:b};lineData.length=0;let offset=0,inCode=false,inYaml=false,inMath=false,calloutDepth=0,codeLang='',frag=document.createDocumentFragment(),lines=doc.split('\n');
  const tableMeta=new Map();let fenced=false;for(let k=0;k<lines.length-1;k++){if(/^\s{0,3}(?:```|~~~)/.test(lines[k])){fenced=!fenced;continue}if(fenced)continue;if(isTableBody(lines[k])&&looksLikeTableSeparator(lines[k+1])){let cols=tableParts(lines[k]).count;tableMeta.set(k,{role:'head',cols});tableMeta.set(k+1,{role:'separator',cols});let j=k+2;while(j<lines.length&&isTableBody(lines[j])){tableMeta.set(j,{role:'body',cols});j++}k=j-1}}
  for(let i=0;i<lines.length;i++){let raw=lines[i],info=blockInfo(raw,inCode),active=getLineAt;
@@ -364,7 +372,7 @@ function renderEditor(a=selectionState.anchor,b=selectionState.focus,focus=false
  else if(!inCode&&i===0&&raw==='---'&&lines.slice(1).some((v,ix)=>ix<20&&v==='---')){inYaml=true;info={type:'yaml',prefix:'',body:raw}}else if(inYaml){info={type:'yaml',prefix:'',body:raw};if(i>0&&raw==='---')inYaml=false}
  else if(!inCode&&tableMeta.has(i)){const t=tableMeta.get(i);info={type:'table',prefix:'',body:raw,tableRole:t.role,columns:t.cols}}
  let line=mk('div','md-line line-'+info.type);line.dataset.start=offset;line.dataset.index=i;line.dataset.raw=raw;let isActive= (a>=offset&&a<=offset+raw.length)||(b>=offset&&b<=offset+raw.length);if(isActive)line.classList.add('md-active');if(info.type==='heading'){line.classList.add('heading-'+info.level)}if(info.type==='table'){line.classList.add('table-line');line.style.setProperty('--table-cols',String(info.columns||2));if(info.tableRole==='head')line.classList.add('table-head');if(info.tableRole==='separator')line.classList.add('table-separator')}if(info.type==='quote'){line.style.setProperty('--quote-depth',String(info.depth||1));if(info.callout)calloutDepth=info.depth||1;else if(calloutDepth&&info.depth===calloutDepth)line.classList.add('quote-callout-cont');else calloutDepth=0}else calloutDepth=0;if(info.type==='math-block')line.classList.add('math-line');if(info.type==='math-fence')line.classList.add('math-fence');if(info.type==='footnote')line.classList.add('footnote-line');if(info.type==='yaml')line.classList.add('yaml-line');if(info.type==='quote'&&info.callout)line.classList.add('quote-callout');if(info.type==='quote')line.classList.add('quote-line');if(info.type==='fence' || info.type==='code')line.classList.add('code-line');
- if(['bullet','ordered','task'].includes(info.type)){line.style.setProperty('--nest',Math.min(8,Math.floor(info.indent/2)));line.classList.add('list-line');if(info.type==='bullet'||info.type==='ordered'){let glyph=mk('span','md-list-glyph');glyph.setAttribute('aria-hidden','true');glyph.dataset.glyph=info.type==='ordered'?info.marker:'•';line.appendChild(glyph)}else{let glyph=mk('button','md-task-glyph');glyph.type='button';glyph.contentEditable='false';glyph.setAttribute('aria-label',info.checked?'Marcar como pendente':'Marcar como concluída');glyph.setAttribute('title',info.checked?'Desmarcar tarefa':'Concluir tarefa');glyph.setAttribute('data-task-line',String(i));glyph.classList.toggle('checked',info.checked);glyph.setAttribute('tabindex','-1');line.appendChild(glyph)}}
+ if(['bullet','ordered','task'].includes(info.type)){line.style.setProperty('--nest',Math.min(8,Math.floor(info.indent/2)));line.classList.add('list-line');if(info.gen){line.classList.add('line-gen');let glyph=mk('button','md-gen-glyph');glyph.type='button';glyph.contentEditable='false';glyph.tabIndex=-1;glyph.dataset.genLine=String(i);const linked=!!genSplit(raw)?.link;glyph.classList.toggle('is-linked',linked);glyph.title=linked?'Abrir nota':'Criar e abrir nota';glyph.setAttribute('aria-label',glyph.title);line.appendChild(glyph)}else if(info.type==='bullet'||info.type==='ordered'){let glyph=mk('span','md-list-glyph');glyph.setAttribute('aria-hidden','true');glyph.dataset.glyph=info.type==='ordered'?info.marker:'•';line.appendChild(glyph)}else{let glyph=mk('button','md-task-glyph');glyph.type='button';glyph.contentEditable='false';glyph.setAttribute('aria-label',info.checked?'Marcar como pendente':'Marcar como concluída');glyph.setAttribute('title',info.checked?'Desmarcar tarefa':'Concluir tarefa');glyph.setAttribute('data-task-line',String(i));glyph.classList.toggle('checked',info.checked);glyph.setAttribute('tabindex','-1');line.appendChild(glyph)}}
  if(info.prefix){
   let p=mk('span','md-prefix md-marker');
   if(['bullet','ordered','task'].includes(info.type)){
@@ -378,7 +386,7 @@ function renderEditor(a=selectionState.anchor,b=selectionState.focus,focus=false
   }else p.textContent=info.prefix;
   line.appendChild(p);
 }
- let content=mk('span','md-content');if(info.type==='divider'&&!isActive)line.classList.add('rule-hidden');if(info.type==='table')renderTableCells(content,info.body);else if(info.type==='math-block')renderBasicMath(content,info.body);else if(info.type==='code')renderCodeText(content,info.body,codeLang);else if(info.type==='fence'||info.type==='yaml'||info.type==='math-fence')content.appendChild(document.createTextNode(info.body));else inlineToDOM(content,info.body,offset+info.prefix.length,{anchor:a,focus:b});line.appendChild(content);if(raw==='')content.appendChild(document.createElement('br'));
+ let content=mk('span','md-content');if(info.type==='divider'&&!isActive)line.classList.add('rule-hidden');if(info.type==='table')renderTableCells(content,info.body);else if(info.type==='math-block')renderBasicMath(content,info.body);else if(info.type==='code')renderCodeText(content,info.body,codeLang);else if(info.type==='fence'||info.type==='yaml'||info.type==='math-fence')content.appendChild(document.createTextNode(info.body));else inlineToDOM(content,info.body,offset+info.prefix.length,{anchor:a,focus:b});if(info.gen)for(const w of content.querySelectorAll('.kind-wiki'))w.title='Clique para editar · ⌘/Ctrl+clique ou clique no ◆ para abrir';line.appendChild(content);if(raw==='')content.appendChild(document.createElement('br'));
  if(info.type==='fence'&&info.language){let badge=mk('span','code-language');badge.setAttribute('data-lang',info.language);line.appendChild(badge)}
  if(info.type==='heading'||(['bullet','ordered','task'].includes(info.type)&&i+1<lines.length&&['bullet','ordered','task'].includes(blockInfo(lines[i+1],false).type)&&blockInfo(lines[i+1],false).indent>info.indent)){let btn=mk('button','fold-handle');btn.type='button';btn.contentEditable='false';btn.setAttribute('data-fold',String(i));btn.title='Recolher ou expandir';btn.tabIndex=-1;line.insertBefore(btn,line.firstChild);if(info.type!=='heading')line.classList.add('foldable-list')}
  
@@ -423,14 +431,15 @@ function paintReveal(sel){
 }
 function updateReveal(){
  if(rendering||composing||compositionFinishing||!activeId||document.activeElement!==ed)return;
+ genLeave();
  const sel=selectionOffsets();
  if(sel.anchor===selectionState.anchor&&sel.focus===selectionState.focus){wikiCompletion();return;}
  lastKind='';paintReveal(sel);wikiCompletion();
 }
 function checkpoint(kind='edit'){let t=Date.now();if(!['typing','delete'].includes(kind)||kind!==lastKind||t-lastGroup>850){history.push({md:doc,...selectionOffsets()});if(history.length>150)history.shift()}lastKind=kind;lastGroup=t;redo.length=0}
-function replaceRange(start,end,insert,caret=start+insert.length,kind='edit',force=true){verticalGoalX=null;start=Math.max(0,Math.min(doc.length,start));end=Math.max(start,Math.min(doc.length,end));checkpoint(kind);doc=doc.slice(0,start)+insert+doc.slice(end);renderEditor(caret,caret,true);changed();}
+function replaceRange(start,end,insert,caret=start+insert.length,kind='edit',force=true){verticalGoalX=null;start=Math.max(0,Math.min(doc.length,start));end=Math.max(start,Math.min(doc.length,end));const first=getLineAt(start).i,oldRaw=lineData[first]?.raw,nl=s=>(s.match(/\n/g)||[]).length;genShift(first,nl(doc.slice(start,end)),nl(insert));checkpoint(kind);doc=doc.slice(0,start)+insert+doc.slice(end);renderEditor(caret,caret,true);genMarkEdited(first,getLineAt(caret).i,oldRaw);changed();}
 function replaceSelection(insert,kind='typing'){let s=selectionOffsets(),a=Math.min(s.anchor,s.focus),b=Math.max(s.anchor,s.focus);replaceRange(a,b,insert,a+insert.length,kind)}
-function doUndo(reverse=false){let src=reverse?redo:history,dst=reverse?history:redo;if(!src.length)return;dst.push({md:doc,...selectionOffsets()});let state=src.pop();doc=state.md;lastKind='';renderEditor(state.anchor,state.focus,true);changed()}
+function doUndo(reverse=false){let src=reverse?redo:history,dst=reverse?history:redo;if(!src.length)return;genPending.clear();dst.push({md:doc,...selectionOffsets()});let state=src.pop();doc=state.md;lastKind='';renderEditor(state.anchor,state.focus,true);changed()}
 function currentLine(){return getLineAt(selectionOffsets().focus)}
 function doEnter(soft=false){
  let s=selectionOffsets(),a=Math.min(s.anchor,s.focus),b=Math.max(s.anchor,s.focus),line=getLineAt(a),info=line.info,col=a-line.start,atBodyStart=info.prefix.length;
@@ -451,6 +460,20 @@ function doEnter(soft=false){
    // Hard break: exit the quotation and start a separate Markdown paragraph.
    if(soft)prefix=info.prefix;
    else {replaceRange(a,b,'\n\n',a+2,'enter');return;}
+ }
+ // Generator item: Enter commits the text before the caret as a note and
+ // carries the rest (never half of a [[link]]) to a new `+` item.
+ if(!soft&&info.gen&&a===b&&col>=atBodyStart&&info.body.trim()!==''){
+   let cut=col;for(const m of line.raw.matchAll(/\[\[[^\]\n]*\]\]/g))if(cut>m.index&&cut<m.index+m[0].length)cut=m.index+m[0].length;
+   if(line.raw.slice(info.prefix.length,cut).trim()!==''){
+   const r=genCommitLine(line.raw.slice(0,cut).replace(/[ \t]+$/,''),genPending.get(line.i)),rest=line.raw.slice(cut).replace(/^[ \t]+/,'');
+   genPending.delete(line.i);
+   if(r.created||r.renamed){persist();renderNav();renderList();toast(r.created?'Nota criada: '+title(r.created):'Nota renomeada: '+title(r.renamed))}
+   const head=r.raw;
+   replaceRange(line.start,line.start+line.raw.length,head+'\n'+info.prefix+rest,line.start+head.length+1+info.prefix.length,'enter');
+   genPending.delete(line.i);if(!rest.trim())genPending.delete(line.i+1);
+   refreshWikiState();return;
+   }
  }
  if(!soft&&['bullet','ordered','task'].includes(info.type)){
    if(line.raw.slice(info.prefix.length).trim()===''&&a===b){
@@ -680,7 +703,11 @@ function formatBlock(kind){
  let sel=selectionOffsets(),a=Math.min(sel.anchor,sel.focus),b=Math.max(sel.anchor,sel.focus),first=getLineAt(a).i,last=getLineAt(b).i;
  if(b>a && lineData[last].start===b)last=Math.max(first,last-1);
  const src=doc.split('\n'),out=src.slice(),changes=[];
- const isList=kind==='bullets'||kind==='numbers'||kind==='todo';
+ const isList=kind==='bullets'||kind==='numbers'||kind==='todo'||kind==='generate';
+ // Converting to a generator list creates every item's note at once.
+ const generate=()=>{if(kind!=='generate')return;let idx=[];for(let i=first;i<=last;i++)idx.push(i);commitGen(idx)};
+ // On an empty line the button starts a new generator list.
+ if(kind==='generate'&&first===last&&src[first].trim()===''){const l=lineData[first];replaceRange(l.start,l.start+l.raw.length,'+ ',l.start+2,'format');return}
  let counter=new Map();
  for(let i=first;i<=last;i++){
   let original=src[i];if(original.trim()==='')continue;
@@ -693,6 +720,7 @@ function formatBlock(kind){
   if(kind==='p')prefix='';
   else if(/^h[1-6]$/.test(kind))prefix='#'.repeat(+kind.slice(1))+' ';
   else if(kind==='bullets')prefix=leading+'- ';
+  else if(kind==='generate')prefix=leading+'+ ';
   else if(kind==='todo')prefix=leading+'- ['+(info.type==='task'&&info.checked?'x':' ')+'] ';
   else if(kind==='numbers'){
    // A distinct numbering sequence per nesting level, restarting after each parent.
@@ -707,7 +735,7 @@ function formatBlock(kind){
   let updated=prefix+body;
   if(updated!==original){out[i]=updated;changes.push({i,oldPrefix:start,newPrefix:prefix.length})}
  }
- if(!changes.length)return;
+ if(!changes.length){generate();return}
  const offsets=[],remap=pos=>{
   let sourceLine=getLineAt(pos),index=sourceLine.i;
   let delta=offsets[index]||0,change=changes.find(c=>c.i===index);
@@ -719,7 +747,7 @@ function formatBlock(kind){
  // Entire selected source (Ctrl+A) should remain selected after conversion.
  let aa=(a===0?0:remap(sel.anchor)),bb=(b===doc.length?out.join('\n').length:remap(sel.focus));
  if(sel.anchor>sel.focus){aa=(b===doc.length?out.join('\n').length:remap(sel.anchor));bb=(a===0?0:remap(sel.focus))}
- checkpoint('format');doc=out.join('\n');renderEditor(aa,bb,true);changed();
+ checkpoint('format');doc=out.join('\n');renderEditor(aa,bb,true);changed();generate();
 }
 // Progressive square-bracket wrapping: selection -> [selection] -> [[selection]].
 // Retain the original selection so a second [ performs the next stage.
@@ -847,8 +875,66 @@ function tableChange(action){const line=activeTable();if(!line){toast('Posicione
 function insertTable(){let sel=selectionOffsets(),a=Math.min(sel.anchor,sel.focus),b=Math.max(sel.anchor,sel.focus);let template='| Coluna 1 | Coluna 2 |\n| --- | --- |\n|  |  |';let leading=a>0&&doc[a-1]!=='\n'?'\n\n':'';let trailing=b<doc.length&&doc[b]!=='\n'?'\n\n':'';replaceRange(a,b,leading+template+trailing,a+leading.length+2,'table');const l=getLineAt(a+leading.length);if(l.info.type==='table')focusTableCell(l.i,0)}
 function insertFootnote(){let sel=selectionOffsets(),a=Math.min(sel.anchor,sel.focus),b=Math.max(sel.anchor,sel.focus);let matches=[...doc.matchAll(/\[\^(\d+)\]/g)].map(m=>+m[1]);let id=String(Math.max(0,...matches)+1);let original=doc.slice(a,b);let ref='[^'+id+']';let definition='\n\n[^'+id+']: '+(original||'Explicação');let next=doc.slice(0,a)+ref+doc.slice(b)+definition;checkpoint('footnote');doc=next;renderEditor(a+ref.length,a+ref.length,true);changed()}
 function renameCurrent(){let n=findNote();if(!n)return;let old=title(n),value=prompt('Novo nome da nota:',old)?.trim();if(!value||old===value)return;flush();let h=n.md.match(/^#{1,6}\s+[^\n]*/);n.md=h?n.md.replace(h[0],h[0].match(/^#+/)[0]+' '+value):'# '+value+'\n\n'+n.md;
- for(const other of notes){if(other.id===n.id)continue;let fence=false;other.md=other.md.split('\n').map(line=>{if(/^\s{0,3}(?:```|~~~)/.test(line)){fence=!fence;return line}return fence?line:line.replace(/(!?\[\[)([^\]]+)(\]\])/g,(whole,begin,contents,end)=>{let raw=contents.split('|')[0],bits=raw.split('#');if(normalizeWikiName(bits[0])!==normalizeWikiName(old))return whole;return begin+value+(bits.length>1?'#'+bits.slice(1).join('#'):'')+(contents.includes('|')?'|'+contents.split('|').slice(1).join('|'):'')+end})}).join('\n')}
+ for(const other of notes){if(other.id===n.id)continue;other.md=rewriteWikiLinks(other.md,old,value)}
  doc=n.md;n.updatedAt=now();persist();renderList();renderEditor(0,0,false);renderChrome();renderOutline();toast('Nota e links internos renomeados')}
+function rewriteWikiLinks(md,old,value){let fence=false;return md.split('\n').map(line=>{if(/^\s{0,3}(?:```|~~~)/.test(line)){fence=!fence;return line}return fence?line:line.replace(/(!?\[\[)([^\]]+)(\]\])/g,(whole,begin,contents,end)=>{let raw=contents.split('|')[0],bits=raw.split('#');if(normalizeWikiName(bits[0])!==normalizeWikiName(old))return whole;return begin+value+(bits.length>1?'#'+bits.slice(1).join('#'):'')+(contents.includes('|')?'|'+contents.split('|').slice(1).join('|'):'')+end})}).join('\n')}
+// Generator list (Tana-style): items written with the `+` marker generate a
+// note each. The source keeps plain Markdown: `+ [[Título]] #tags`. Only lines
+// the user actually edited are committed (on Enter, on leaving the line, on
+// switching notes), so opening an old `+` list never creates notes by itself.
+const genPending=new Map(); // line index -> raw line before the first edit (for renames)
+const GEN_TAIL=/((?:[ \t]+#[\p{L}\p{N}][\p{L}\p{N}_\/-]*)+)[ \t]*$/u;
+function genSplit(raw){const info=blockInfo(raw,false);if(!info.gen)return null;let body=' '+info.body,tail='';const m=body.match(GEN_TAIL);if(m){tail=m[1].trim();body=body.slice(0,m.index)}body=body.trim();const link=body.match(/^\[\[([^\]\n]+)\]\]$/);return{prefix:info.prefix,body,tail,link:link?link[1]:null}}
+// A title must survive title()/wikiTarget() unchanged, or every later commit would duplicate it.
+function genSanitize(s){return s.replace(/!?\[\[([^\]\n]+)\]\]/g,(m,c)=>{const p=c.split('|');return p.length>1?p.at(-1):wikiTarget(c)}).replace(/[\[\]]/g,'').replace(/\|/g,'/').replace(/#/g,'♯').replace(/\.md$/i,'').replace(/\s+/g,' ').trim()}
+function genCommitLine(raw,before){
+ const out={raw,created:null,renamed:null},g=genSplit(raw);if(!g||!g.body)return out;
+ if(g.link&&resolveWiki(g.link))return out;
+ const name=genSanitize(g.link?wikiTarget(g.link):g.body);if(!plain(name))return out;
+ const t=title({md:'# '+name});let note=resolveWiki(t);
+ if(!note){
+  // Editing the text of an item whose note this list generated renames that note.
+  const old=before?genSplit(before):null,prev=old?.link?resolveWiki(old.link):null;
+  if(prev&&prev.generatedFrom===activeId&&prev.id!==activeId){
+   const oldTitle=title(prev),oldMd=prev.md,h=prev.md.match(/^#{1,6}[ \t]+[^\n]*/);
+   prev.md=h?prev.md.replace(h[0],h[0].match(/^#+/)[0]+' '+name):'# '+name+'\n\n'+prev.md;
+   if(resolveWiki(t)!==prev)prev.md=oldMd;
+   else{prev.updatedAt=now();for(const other of notes)if(other.id!==activeId&&other.id!==prev.id)other.md=rewriteWikiLinks(other.md,oldTitle,title(prev));note=prev;out.renamed=prev}
+  }
+  if(!note){
+   note={id:uid(),md:'# '+name+(g.tail?'\n\n'+g.tail:''),createdAt:now(),updatedAt:now(),archived:false,deleted:false,pinned:false,generatedFrom:activeId};
+   notes.unshift(note);
+   if(resolveWiki(t)!==note){notes.shift();return out}
+   out.created=note;
+  }
+ }
+ const target=title(note);
+ if(!(g.link&&normalizeWikiName(wikiTarget(g.link))===normalizeWikiName(target)))out.raw=g.prefix+'[['+target+']]'+(g.tail?' '+g.tail:'');
+ return out;
+}
+function refreshWikiState(){for(const el of ed.querySelectorAll('.kind-wiki[data-wiki]'))el.classList.toggle('wiki-missing',!resolveWiki(el.dataset.wiki))}
+function commitGen(indices,render=true){
+ const n=findNote();if(!n||n.deleted){genPending.clear();return}
+ const lines=doc.split('\n'),made=[],renamed=[],edits=new Map();
+ for(const i of [...new Set(indices)].sort((x,y)=>x-y)){
+  const before=genPending.get(i);genPending.delete(i);
+  const l=lineData[i];if(!l||!l.info.gen||lines[i]!==l.raw)continue;
+  const r=genCommitLine(lines[i],before);
+  if(r.created)made.push(r.created);if(r.renamed)renamed.push(r.renamed);
+  if(r.raw!==lines[i]){edits.set(i,{from:lines[i].length,to:r.raw.length});lines[i]=r.raw}
+ }
+ if(made.length||renamed.length){persist();renderNav();renderList();toast(made.length>1?made.length+' notas criadas':made.length?'Nota criada: '+title(made[0]):'Nota renomeada: '+title(renamed[0]))}
+ if(edits.size){
+  const sel=selectionOffsets(),map=pos=>{const l=getLineAt(pos);let d=0;for(const [i,e] of edits)if(i<l.i)d+=e.to-e.from;const e=edits.get(l.i);if(!e)return pos+d;const col=pos-l.start;return l.start+d+(col>=e.from?e.to:Math.min(col,e.to))};
+  const aa=map(sel.anchor),bb=map(sel.focus);
+  checkpoint('generate');doc=lines.join('\n');if(render)renderEditor(aa,bb,document.activeElement===ed);changed();
+ }
+ if(render&&(made.length||renamed.length))refreshWikiState();
+}
+function genMarkEdited(first,last,oldRaw){for(let i=first;i<=last;i++){if(!lineData[i]?.info.gen||genPending.has(i))continue;genPending.set(i,i===first&&first===last?oldRaw:null)}}
+function genShift(line,removed,added){if(!genPending.size||removed===added)return;const next=[...genPending].filter(([k])=>k<=line||k>line+removed).map(([k,v])=>[k>line?k+added-removed:k,v]);genPending.clear();for(const [k,v] of next)genPending.set(k,v)}
+function genLeave(){if(!genPending.size||pointerDown||composing||compositionFinishing||rendering||!activeId)return;const s=selectionOffsets(),la=getLineAt(s.anchor).i,lf=getLineAt(s.focus).i,leave=[...genPending.keys()].filter(i=>i!==la&&i!==lf);if(leave.length)commitGen(leave)}
+function openGenItem(i){commitGen([i]);const l=lineData[i],g=l&&genSplit(l.raw);if(g?.link&&resolveWiki(g.link))openWiki(g.link);else if(g&&!g.body)toast('Escreva o título do item para gerar a nota')}
 function footnoteJump(id,fromRef){let match=fromRef?doc.match(new RegExp('^\\[\\^'+id.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\]:','m')):doc.match(new RegExp('\\[\\^'+id.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\](?!:)'));
  if(!match){toast('Referência [^'+id+'] não encontrada');return}const at=fromRef?match.index:match.index,idx=getLineAt(at).i;jumpToLine(idx)}
 function wikiCompletion(){if(!activeId||document.activeElement!==ed||composing){$('wikiSuggest').classList.add('hide');wikiCandidate=null;return}const selection=selectionOffsets(),pos=selection.focus;if(selection.anchor!==pos){$('wikiSuggest').classList.add('hide');wikiCandidate=null;return}
@@ -885,7 +971,7 @@ function toggleTheme(){document.body.classList.toggle('dark');try{localStorage.s
 function showMenu(id,button){closeMenus();let menu=$(id),r=button.getBoundingClientRect(),h=id==='moreMenu'?530:235;menu.style.left=Math.max(8,Math.min(innerWidth-216,r.left-80))+'px';menu.style.top=Math.max(8,Math.min(innerHeight-Math.min(h,innerHeight-24)-8,(r.top>h+18?r.top-h-8:r.bottom+8)))+'px';menu.classList.add('show')}
 function closeMenus(){document.querySelectorAll('.dropdown').forEach(m=>m.classList.remove('show'))}
 function action(op){closeMenus();let n=findNote();if(op==='import'){$('importFile').click();return}if(!n)return;if(op==='export'){exportMd();return}if(op==='rename'){renameCurrent();return}if(op.startsWith('table')){tableChange(({tableAddRow:'addrow',tableRemoveRow:'removerow',tableAddCol:'addcol',tableRemoveCol:'removecol'})[op]);return}if(op==='copy'){let copy=()=>{let t=document.createElement('textarea');t.value=doc;document.body.appendChild(t);t.select();document.execCommand('copy');t.remove()};if(navigator.clipboard?.writeText)navigator.clipboard.writeText(doc).then(()=>toast('Markdown copiado')).catch(()=>{copy();toast('Markdown copiado')});else{copy();toast('Markdown copiado')}return}if(op==='pin'){n.pinned=!n.pinned;toast(n.pinned?'Nota fixada':'Nota desafixada')}if(op==='archive'){n.archived=!n.archived;toast(n.archived?'Nota arquivada':'Nota desarquivada')}if(op==='delete'){if(n.deleted){if(!confirm('Excluir esta nota definitivamente?'))return;notes=notes.filter(x=>x.id!==n.id)}else{n.deleted=true;toast('Nota enviada à lixeira')}}persist();renderNav();let f=filtered();choose(f.some(x=>x.id===activeId)?activeId:f[0]?.id||null)}
-function toolbar(cmd){if(!findNote()||findNote().deleted)return;if(menuSelection){renderEditor(menuSelection.anchor,menuSelection.focus,true);menuSelection=null}if(cmd==='heading'){menuSelection=selectionOffsets();showMenu('headingMenu',document.querySelector('[data-cmd="heading"]'));return}if(['bold','italic','strike','mark','code'].includes(cmd))wrapSelection(cmd);else if(['bullets','numbers','todo','quote'].includes(cmd))formatBlock(cmd);else if(cmd==='hr'){let l=currentLine();replaceRange(l.start,l.start+l.raw.length,'---',l.start+3,'format')}else if(cmd==='link'){let s=selectionOffsets(),a=Math.min(s.anchor,s.focus),b=Math.max(s.anchor,s.focus),text=doc.slice(a,b)||'texto do link',href=prompt('URL do link','https://');if(!href||!/^https?:\/\/|^mailto:/i.test(href))return;replaceRange(a,b,'['+text+']('+href+')',a+text.length+3+href.length,'format')}else if(cmd==='image'){$('imageFile').click()}else if(cmd==='table'){insertTable()}else if(cmd==='footnote'){insertFootnote()}else if(cmd==='math'){let at=selectionOffsets().focus;replaceSelection((at>0&&doc[at-1]!=='\n'?'\n':'')+'$$\nE=mc^2\n$$\n','format')}}
+function toolbar(cmd){if(!findNote()||findNote().deleted)return;if(menuSelection){renderEditor(menuSelection.anchor,menuSelection.focus,true);menuSelection=null}if(cmd==='heading'){menuSelection=selectionOffsets();showMenu('headingMenu',document.querySelector('[data-cmd="heading"]'));return}if(['bold','italic','strike','mark','code'].includes(cmd))wrapSelection(cmd);else if(['bullets','numbers','todo','quote','generate'].includes(cmd))formatBlock(cmd);else if(cmd==='hr'){let l=currentLine();replaceRange(l.start,l.start+l.raw.length,'---',l.start+3,'format')}else if(cmd==='link'){let s=selectionOffsets(),a=Math.min(s.anchor,s.focus),b=Math.max(s.anchor,s.focus),text=doc.slice(a,b)||'texto do link',href=prompt('URL do link','https://');if(!href||!/^https?:\/\/|^mailto:/i.test(href))return;replaceRange(a,b,'['+text+']('+href+')',a+text.length+3+href.length,'format')}else if(cmd==='image'){$('imageFile').click()}else if(cmd==='table'){insertTable()}else if(cmd==='footnote'){insertFootnote()}else if(cmd==='math'){let at=selectionOffsets().focus;replaceSelection((at>0&&doc[at-1]!=='\n'?'\n':'')+'$$\nE=mc^2\n$$\n','format')}}
 // Browser editing: source string is authoritative; no execCommand HTML formatting.
 ed.addEventListener('beforeinput',e=>{if(composing||compositionFinishing||e.isComposing)return;const type=e.inputType||'';if(type==='insertText'&&e.data!=null){e.preventDefault();if(e.data==='[')insertSquareBracket();else replaceSelection(e.data,'typing')}else if(type==='insertParagraph'||type==='insertLineBreak'){e.preventDefault();doEnter(type==='insertLineBreak')}else if(type==='deleteContentBackward'||type==='deleteWordBackward'||type==='deleteSoftLineBackward'){e.preventDefault();if(type==='deleteWordBackward'){let p=selectionOffsets().focus,st=doc.slice(0,p).match(/(?:\s*\S+|\s+)$/)?.[0].length||1;replaceRange(p-st,p,'',p-st,'delete')}else doBackspace()}else if(type==='deleteContentForward'||type==='deleteWordForward'){e.preventDefault();doDelete()}else if(type==='historyUndo'||type==='historyRedo'){e.preventDefault();doUndo(type==='historyRedo')}else if(type==='insertFromPaste'||type==='insertFromDrop'){e.preventDefault();let t=e.dataTransfer?.getData('text/plain')||e.data||'';replaceSelection(t.replace(/\r\n?/g,'\n'),'paste')}});
 ed.addEventListener('keydown',e=>{if(!['ArrowUp','ArrowDown','Shift','Control','Meta','Alt'].includes(e.key))verticalGoalX=null;let mod=e.ctrlKey||e.metaKey;
@@ -894,7 +980,7 @@ ed.addEventListener('keydown',e=>{if(!['ArrowUp','ArrowDown','Shift','Control','
   if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();acceptWikiCompletion();return}
   if(e.key==='Escape'){e.preventDefault();wikiCandidate=null;$('wikiSuggest').classList.add('hide');return}
  }
- if(mod&&!e.altKey&&e.key.toLowerCase()==='b'){e.preventDefault();wrapSelection('bold');return}if(mod&&!e.altKey&&e.key.toLowerCase()==='i'){e.preventDefault();wrapSelection('italic');return}if(mod&&e.key.toLowerCase()==='z'){e.preventDefault();doUndo(e.shiftKey);return}if(mod&&e.key.toLowerCase()==='y'){e.preventDefault();doUndo(true);return}if(mod&&e.key==='Enter'){let target=wikiAtCaret();if(target){e.preventDefault();openWiki(target);return}}if(e.key==='Tab'){e.preventDefault();if(!tableNav(e.shiftKey))indentLine(!e.shiftKey);return}if(e.altKey&&e.shiftKey&&e.key==='ArrowDown'&&activeTable()){e.preventDefault();tableChange('addrow');return}if((e.key==='Home'||e.key==='End')&&!e.altKey&&!e.isComposing){e.preventDefault();verticalGoalX=null;goLineBoundary(e.key==='End',e.shiftKey,mod);return}if(!mod&&!e.altKey&&!e.isComposing&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)){
+ if(mod&&!e.altKey&&e.key.toLowerCase()==='b'){e.preventDefault();wrapSelection('bold');return}if(mod&&!e.altKey&&e.key.toLowerCase()==='i'){e.preventDefault();wrapSelection('italic');return}if(mod&&e.key.toLowerCase()==='z'){e.preventDefault();doUndo(e.shiftKey);return}if(mod&&e.key.toLowerCase()==='y'){e.preventDefault();doUndo(true);return}if(mod&&e.key==='Enter'&&currentLine()?.info?.gen){e.preventDefault();openGenItem(currentLine().i);return}if(mod&&e.key==='Enter'){let target=wikiAtCaret();if(target){e.preventDefault();openWiki(target);return}}if(e.key==='Tab'){e.preventDefault();if(!tableNav(e.shiftKey))indentLine(!e.shiftKey);return}if(e.altKey&&e.shiftKey&&e.key==='ArrowDown'&&activeTable()){e.preventDefault();tableChange('addrow');return}if((e.key==='Home'||e.key==='End')&&!e.altKey&&!e.isComposing){e.preventDefault();verticalGoalX=null;goLineBoundary(e.key==='End',e.shiftKey,mod);return}if(!mod&&!e.altKey&&!e.isComposing&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)){
    const dir=e.key==='ArrowUp'||e.key==='ArrowLeft'?-1:1;
    e.preventDefault();
    if(e.key==='ArrowUp'||e.key==='ArrowDown')goVertical(dir,e.shiftKey);
@@ -920,9 +1006,13 @@ function syncNativeEdit(kind='native', snapshot=null){
      position={anchor:caret,focus:caret};
    }
  }
+ const oldRaws=lineData.map(l=>l.raw);
  if(source!==doc){checkpoint(kind);doc=source;changed()}
  const a=Math.min(position.anchor,doc.length),b=Math.min(position.focus,doc.length);
  renderEditor(a,b,true);
+ // Composition (accents, IME, Android keyboards) edits the DOM directly: mark every changed generator line.
+ if(lineData.length===oldRaws.length){for(const l of lineData)if(l.raw!==oldRaws[l.i])genMarkEdited(l.i,l.i,oldRaws[l.i])}
+ else{const i=getLineAt(b).i;genMarkEdited(i,i,null)}
 }
 ed.addEventListener('input',()=>{if(composing||compositionFinishing||rendering)return;syncNativeEdit('native')});
 ed.addEventListener('compositionstart',()=>{
@@ -951,6 +1041,10 @@ ed.addEventListener('click',e=>{
  let foot=e.target.closest('.kind-footnote[data-footnote]');if(foot&&!e.altKey){e.preventDefault();const inDef=foot.closest('.footnote-line');footnoteJump(foot.dataset.footnote,!inDef);return}
  let embed=e.target.closest('.kind-embed[data-wiki]');if(embed&&!e.altKey){e.preventDefault();openWiki(embed.dataset.wiki);return}
  let t=e.target.closest('[data-task-line]');if(t){e.preventDefault();toggleTask(+t.dataset.taskLine);return}
+ let genGlyph=e.target.closest('[data-gen-line]');if(genGlyph){e.preventDefault();openGenItem(+genGlyph.dataset.genLine);return}
+ // Inside a generator list the text is for editing (as in Tana); the diamond
+ // or ⌘/Ctrl+click opens the note.
+ let genLine=e.target.closest('.line-gen');if(genLine&&e.target.closest('.kind-wiki')){if((e.metaKey||e.ctrlKey)&&!e.altKey){e.preventDefault();openGenItem(+genLine.dataset.index)}return}
  // Normal click follows wiki links. Alt+click keeps the caret inside the
  // source so that the link can still be edited without navigating away.
  let wiki=e.target.closest('.kind-wiki[data-wiki]');
@@ -978,11 +1072,11 @@ $('imageFile').addEventListener('change',e=>{let f=e.target.files?.[0];e.target.
 $('mobileNav').addEventListener('click',()=>$('nav').classList.toggle('open'));$('mobileBack').addEventListener('click',()=>app.classList.remove('show-editor'));
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('.dropdown,#moreButton,[data-cmd="heading"]'))closeMenus();if(innerWidth<780&&!e.target.closest('#nav,#mobileNav'))$('nav').classList.remove('open')});
 document.addEventListener('keydown',e=>{let mod=e.metaKey||e.ctrlKey;if(mod&&e.key.toLowerCase()==='n'){e.preventDefault();newNote()}if(mod&&e.shiftKey&&e.key.toLowerCase()==='f'){e.preventDefault();$('search').focus();$('search').select()}else if(mod&&e.key.toLowerCase()==='f'){e.preventDefault();openNoteFind(false)}if(mod&&e.key.toLowerCase()==='h'){e.preventDefault();openNoteFind(true)}if(mod&&e.key.toLowerCase()==='s'){e.preventDefault();exportMd()}if(e.key==='Escape'){if(!$('findPanel').classList.contains('hide'))closeNoteFind();closeMenus();$('search').blur();$('nav').classList.remove('open')}if(mod&&e.shiftKey&&e.key.toLowerCase()==='m'){e.preventDefault();toolbar('mark')}});
-window.addEventListener('beforeunload',flush);
+window.addEventListener('beforeunload',()=>{if(genPending.size)commitGen([...genPending.keys()],false);flush()});
 try{document.body.classList.toggle('dark',localStorage.getItem(key+'-theme')==='dark')}catch{}
 icons();renderNav();choose(activeId);if(innerWidth<611)app.classList.remove('show-editor');
 // Noninteractive test hooks: read-only state for automated verification.
-window.__bearDebug={get markdown(){return doc},get lines(){return lineData.map(l=>({start:l.start,type:l.info.type,level:l.info.level,indent:l.info.indent,raw:l.raw}))},select(a,b=a){setSelection(a,b,true)},renderOutline,tableChange,tableNav,insertTable,insertFootnote,openWiki,renameCurrent};
+window.__bearDebug={get markdown(){return doc},get lines(){return lineData.map(l=>({start:l.start,type:l.info.type,level:l.info.level,indent:l.info.indent,raw:l.raw}))},select(a,b=a){setSelection(a,b,true)},renderOutline,tableChange,tableNav,insertTable,insertFootnote,openWiki,renameCurrent,get notes(){return notes.map(n=>({id:n.id,title:title(n),generatedFrom:n.generatedFrom||null,md:n.md}))},get genPending(){return [...genPending]}};
 })();
 
 // PWA: offline cache + persistent storage (keeps localStorage from being evicted).
