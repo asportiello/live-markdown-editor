@@ -240,6 +240,12 @@ html,body{touch-action:manipulation}
 .dropdown{max-height:calc(100dvh - 24px);overflow-y:auto}.wiki-suggest{position:fixed;z-index:110;width:270px;max-height:260px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:6px}
 .wiki-suggest button{display:block;width:100%;background:transparent;border:0;color:var(--ink);padding:8px 10px;border-radius:6px;text-align:left;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wiki-suggest button:hover,.wiki-suggest button.selected{background:var(--active);color:var(--accent)}
+.wiki-suggest button.tag-suggest{display:flex;align-items:center;gap:8px;padding:6px 8px}
+.wiki-suggest button.tag-suggest.selected,.wiki-suggest button.tag-suggest:hover{color:var(--ink)}
+.suggest-chip{color:var(--st-ink);background:var(--st-bg);box-shadow:inset 0 0 0 1px var(--st-bd);border-radius:6px;padding:4px 8px 4px 6px;font-size:12px;font-weight:640;line-height:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.suggest-chip:before{content:"#";opacity:.6;font-weight:780;margin-right:2px}
+.suggest-count{margin-left:auto;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.suggest-new{font-size:11.5px;color:var(--muted);white-space:nowrap}
 @media(max-width:610px){.outline-panel{top:56px;bottom:44px}}
 /* Local find/replace is independent of the library search. */
 .work{position:relative}
@@ -1152,10 +1158,22 @@ function openGenItem(i){commitGen([i]);const l=lineData[i];if(!l?.info.gen)retur
 function footnoteJump(id,fromRef){let match=fromRef?doc.match(new RegExp('^\\[\\^'+id.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\]:','m')):doc.match(new RegExp('\\[\\^'+id.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\](?!:)'));
  if(!match){toast('Referência [^'+id+'] não encontrada');return}const at=fromRef?match.index:match.index,idx=getLineAt(at).i;jumpToLine(idx)}
 function wikiCompletion(){if(!activeId||document.activeElement!==ed||composing){$('wikiSuggest').classList.add('hide');wikiCandidate=null;return}const selection=selectionOffsets(),pos=selection.focus;if(selection.anchor!==pos){$('wikiSuggest').classList.add('hide');wikiCandidate=null;return}
- const line=getLineAt(pos),prefix=doc.slice(line.start,pos),hit=prefix.match(/\[\[([^\]\n|]*)$/);
+ const line=getLineAt(pos),prefix=doc.slice(line.start,pos);
+ // ##… suggests smart tags in use (those starting with the typed text first, then the most used).
+ const tagHit=line.info?.type!=='code'&&line.info?.type!=='fence'&&prefix.match(/(?:^|[\s(])##([\p{L}\p{N}_\/-]*)$/u);
+ if(tagHit){const q=tagHit[1].toLowerCase(),start=pos-tagHit[1].length-2,rest=doc.slice(pos).match(/^[\p{L}\p{N}_\/-]*/u)[0],end=pos+rest.length,count=new Map(),add=md=>{for(const t of smartNames({md}))count.set(t,(count.get(t)||0)+1)};for(const n of notes)if(!n.deleted&&n.id!==activeId)add(n.md);add(doc.slice(0,start)+' '+doc.slice(end));
+  const list=[...count].filter(([t])=>t.includes(q)).sort((a,b)=>Number(b[0].startsWith(q))-Number(a[0].startsWith(q))||b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,8).map(([tag,n])=>({tag,count:n})),typed=(tagHit[1]+rest).toLowerCase();
+  if(list.length&&typed&&!list.some(m=>m.tag===typed))list.push({tag:typed,create:true});
+  if(!list.length){$('wikiSuggest').classList.add('hide');wikiCandidate=null;return}
+  if(wikiCandidate?.kind!=='tag'||wikiCandidate.q!==q)wikiIndex=0;wikiCandidate={kind:'tag',q,start,end,matches:list};wikiIndex=Math.min(wikiIndex,list.length-1);
+  const rect=caretRectAt(pos),p=$('wikiSuggest');p.replaceChildren();p.setAttribute('aria-label','Sugerir supertag');
+  list.forEach((m,i)=>{const btn=mk('button','tag-suggest'+(i===wikiIndex?' selected':''));btn.type='button';btn.dataset.suggest=String(i);if(m.create)btn.appendChild(mk('span','suggest-new','Nova supertag'));btn.appendChild(mk('span','suggest-chip st-'+smartColor(m.tag),m.tag));if(!m.create)btn.appendChild(mk('span','suggest-count',String(m.count)));p.appendChild(btn)});
+  p.style.left=Math.max(8,Math.min(innerWidth-280,(rect?.x||200)-10))+'px';p.style.top=Math.max(8,Math.min(innerHeight-270,(rect?.bottom||100)+7))+'px';p.classList.remove('hide');return}
+ $('wikiSuggest').setAttribute('aria-label','Sugerir nota');
+ const hit=prefix.match(/\[\[([^\]\n|]*)$/);
  if(!hit){$('wikiSuggest').classList.add('hide');wikiCandidate=null;return}const search=hit[1].toLocaleLowerCase('pt-BR'),matches=notes.filter(n=>!n.deleted&&!n.archived&&title(n).toLocaleLowerCase('pt-BR').includes(search)).slice(0,8);
  if(!matches.length){$('wikiSuggest').classList.add('hide');wikiCandidate=null;return}wikiCandidate={start:pos-hit[0].length,end:pos,matches};wikiIndex=Math.min(wikiIndex,matches.length-1);const rect=caretRectAt(pos),p=$('wikiSuggest');p.replaceChildren();matches.forEach((n,i)=>{let btn=mk('button',i===wikiIndex?'selected':'',title(n));btn.dataset.suggest=String(i);btn.type='button';p.appendChild(btn)});p.style.left=Math.max(8,Math.min(innerWidth-280,(rect?.x||200)))+'px';p.style.top=Math.max(8,Math.min(innerHeight-270,(rect?.bottom||100)+7))+'px';p.classList.remove('hide');}
-function acceptWikiCompletion(index=wikiIndex){if(!wikiCandidate)return false;let note=wikiCandidate.matches[index];if(!note)return false;const {start,end}=wikiCandidate;wikiCandidate=null;$('wikiSuggest').classList.add('hide');replaceRange(start,end,'[['+title(note)+']]',start+2+title(note).length,'wiki');return true}
+function acceptWikiCompletion(index=wikiIndex){if(!wikiCandidate)return false;if(wikiCandidate.kind==='tag'){const m=wikiCandidate.matches[index];if(!m)return false;const {start,end}=wikiCandidate,space=/\s/.test(doc[end]||''),ins='##'+m.tag+(space?'':' ');wikiCandidate=null;$('wikiSuggest').classList.add('hide');replaceRange(start,end,ins,start+ins.length+(space?1:0),'wiki');return true}let note=wikiCandidate.matches[index];if(!note)return false;const {start,end}=wikiCandidate;wikiCandidate=null;$('wikiSuggest').classList.add('hide');replaceRange(start,end,'[['+title(note)+']]',start+2+title(note).length,'wiki');return true}
 function refreshRichPreviews(){
  // The visual previews contain only canvases/images, so textContent stays identical to Markdown.
  let fenceStart=-1,language='';for(const line of lineData){const el=line.el;
