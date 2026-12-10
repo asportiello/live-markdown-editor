@@ -1560,7 +1560,7 @@ function openNoteMenu(card,x,y){const id=card.dataset.id,n=notes.find(o=>o.id===
  const items=n.deleted?[it('restore','upload','Restaurar'),'<hr>',it('delete','trash-2','Excluir definitivamente',1)]
   :[it('open','book-open','Abrir'),it('rename','square-pen','Renomear'),it('copy','copy','Copiar Markdown'),it('export','download','Exportar .md'),'<hr>',it('pin','pin',n.pinned?'Desafixar':'Fixar'),...(n.src?[it('delete','trash-2','Mover para o Lixo do Mac',1)]:[it('archive','archive',n.archived?'Desarquivar':'Arquivar'),it('delete','trash-2','Mover para lixeira',1)])];
  const m=$('noteMenu');m.innerHTML=items.join('');icons();m.classList.add('show');const r=m.getBoundingClientRect();m.style.left=Math.max(8,Math.min(innerWidth-r.width-8,x))+'px';m.style.top=Math.max(8,Math.min(innerHeight-r.height-8,y))+'px'}
-// Hover preview of a linked note, as in Theophilus and Obsidian: rest the pointer on a [[link]] or on a
+// Hover preview of a linked note, in reading mode, as in Theophilus and Obsidian: rest the pointer on a [[link]] or on a
 // generator item that is a note. The preview stays while the pointer is on it; links inside it open
 // their own preview; a click opens the note (⌘/Alt follow the tabs plugin's modes).
 const HOVER_SEL='.kind-wiki[data-wiki],.kind-embed[data-wiki],.gen-title.is-linked';
@@ -1598,7 +1598,9 @@ function hoverPlace(pop){const r=pop._anchor,M=12,w=pop.offsetWidth,h=pop.offset
 function kotHoverBox(n){if(!kot?.on||innerWidth<WS_MIN||kotTouch())return null;const t=title(n).trim(),known=kot.known.get(t);if(!t||known===null)return null;
  const box=mk('div','hover-kot'+(known?' ready':'')),f=document.createElement('iframe');f.setAttribute('sandbox','allow-scripts allow-same-origin');f.setAttribute('allow','local-network-access; local-network; loopback-network');f.setAttribute('referrerpolicy','no-referrer');f.title='Asset 3D de '+t;
  f.src=known?kot.base+'/'+known+(known.includes('?')?'&':'?')+'ui=0':kot.base+'/nota.html?name='+encodeURIComponent(t);box.appendChild(f);return box}
-document.addEventListener('mouseover',e=>{if(!matchMedia('(hover:hover) and (pointer:fine)').matches)return;const t=e.target;
+document.addEventListener('mouseover',e=>{if(!matchMedia('(hover:hover) and (pointer:fine)').matches)return;
+ // Only in reading mode: while editing, the pointer over a link should not open anything.
+ if(!readMode){clearTimeout(hov.showT);if(hov.pops.length)hoverClose(0);return}const t=e.target;
  let keep=0;hov.pops.forEach((p,i)=>{if(p.el.contains(t)||p.anchor.contains(t))keep=i+1});
  clearTimeout(hov.hideT);if(keep<hov.pops.length)hov.hideT=setTimeout(()=>hoverClose(keep),220);
  const link=t.closest?.(HOVER_SEL);clearTimeout(hov.showT);if(!link||e.buttons||hov.pops.some(p=>p.anchor===link))return;
