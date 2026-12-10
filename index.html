@@ -1093,6 +1093,20 @@ function visualRowsForLine(line){
 function closestCaretInRow(row,x){
  return row.positions.reduce((best,candidate)=>Math.abs(candidate.x-x)<Math.abs(best.x-x)?candidate:best).pos;
 }
+// Tables: ↑/↓ go to the cell straight above/below, in the same column even when it is empty (a
+// cell of several lines is walked line by line first); into a table from outside, to the cell
+// under the caret. Null: not a table move, the usual row logic applies.
+function tableVertical(pos,dir,goal,current){const cellsOf=l=>l?.info?.type==='table'&&!l.el.classList.contains('table-separator')?[...l.el.querySelectorAll('.md-table-cell:not(.md-table-empty)')]:null;
+ const line=getLineAt(pos),cur=cellsOf(line);let ci=-1;
+ if(cur){ci=cur.findIndex(c=>pos>=+c.dataset.coreStart&&pos<=+c.dataset.coreEnd);if(ci<0)return null;const inner=current&&cellCaret(cur[ci],goal,dir,current.y);if(inner!=null)return inner}
+ let t=null;for(let i=line.i+dir;i>=0&&i<lineData.length;i+=dir){const l=lineData[i];if(l.el.classList.contains('table-separator')||l.el.classList.contains('md-folded'))continue;t=l;break}
+ const tc=cellsOf(t);if(!tc?.length)return null;
+ const cell=ci>=0?tc[Math.min(ci,tc.length-1)]:tc.find(c=>{const b=c.getBoundingClientRect();return goal>=b.left&&goal<b.right})||(goal<tc[0].getBoundingClientRect().left?tc[0]:tc.at(-1));
+ const at=cellCaret(cell,goal,dir);return at??+cell.dataset.coreStart}
+// The caret spot in a cell nearest to x: on its first line going down, its last going up; with
+// fromY, on the cell's next line that way (null when there is none).
+function cellCaret(c,goal,dir,fromY=null){const a=+c.dataset.coreStart,b=+c.dataset.coreEnd;if(a===b)return fromY==null?a:null;const rs=[];for(let p=a;p<=Math.min(b,a+600);p++){const r=caretRectAt(p);if(r&&(fromY==null||(dir<0?r.y<fromY-2:r.y>fromY+2)))rs.push([p,r])}if(!rs.length)return fromY==null?a:null;
+ const y=dir>0?Math.min(...rs.map(x=>x[1].y)):Math.max(...rs.map(x=>x[1].y));let best=null,bx=Infinity;for(const [p,r] of rs)if(Math.abs(r.y-y)<3&&Math.abs(r.x-goal)<bx){bx=Math.abs(r.x-goal);best=p}return best}
 function goVertical(dir,extend){
  lastKind='';let s=selectionOffsets(),pos=s.focus;
  if(s.anchor!==s.focus&&!extend){pos=dir<0?Math.min(s.anchor,s.focus):Math.max(s.anchor,s.focus)}
@@ -1100,6 +1114,8 @@ function goVertical(dir,extend){
  let current=caretRectAt(Math.max(visualStart(line),pos));
  if(!current)current={x:rows[0].positions[0].x,y:rows[0].y,height:rows[0].height};
  if(verticalGoalX===null)verticalGoalX=current.x;
+ const tv=tableVertical(pos,dir,verticalGoalX,current);
+ if(tv!=null){setSelection(extend?s.anchor:tv,tv,true);paintReveal({anchor:extend?s.anchor:tv,focus:tv});keepNavigationCaretVisible(tv);return}
  let rowIndex=rows.reduce((best,row,i)=>Math.abs(row.y-current.y)<Math.abs(rows[best].y-current.y)?i:best,0);
  let target=rows[rowIndex+dir];
  if(!target){
