@@ -1,6 +1,6 @@
 // Service worker: the page always tries the network first (so new deploys show up
 // on the next open) and falls back to the cached copy when offline.
-const CACHE = 'notas-v1';
+const CACHE = 'notas-v2';
 const SHELL = [
   './',
   'index.html',
