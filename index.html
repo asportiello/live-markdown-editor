@@ -986,6 +986,13 @@ function doEnter(soft=false){
 function orderedFollowups(from,n){const out=[],ind=lineData[from].info.indent;let expected=n+1;for(let i=from+1;i<lineData.length;i++){const l=lineData[i];if(!l.raw.trim())continue;if(indentCols(l.raw.match(/^[ \t]*/)[0])>ind)continue;if(l.info.type!=='ordered'||l.info.indent!==ind)break;const m=l.raw.match(/^([ \t]*)(\d+)/),num=+m[2];if(num>=expected)break;out.push({start:l.start+m[1].length,len:m[2].length,text:String(expected)});expected++}return out}
 // A child may be only one level deeper than the preceding list item.
 // Count a tab as one Markdown list level (two spaces) for imported documents.
+// Numbered items count by level after Tab/⇧Tab: an item moved to start a sub-list becomes 1., the
+// ones after it count on, and the level it left closes the gap (4. Campo indented → 1. Campo, and
+// the next item of the old level takes 4.). A level's first item otherwise keeps its number.
+function renumberOrdered(lines,from,moved){let a=from,b=from;while(a>0&&listDepth(lines[a-1])!==null)a--;while(b+1<lines.length&&listDepth(lines[b+1])!==null)b++;
+ const count=new Map();for(let i=a;i<=b;i++){const d=listDepth(lines[i]);if(d===null)continue;for(const k of [...count.keys()])if(k>d)count.delete(k);
+  const m=lines[i].match(/^([ \t]*)(\d+)([.)])((?:[ \t].*)?)$/);if(!m){count.delete(d);continue}
+  const prev=count.get(d),n=prev!=null?prev+1:moved(i)?1:+m[2];count.set(d,n);if(n!==+m[2])lines[i]=m[1]+n+m[3]+m[4]}}
 function listDepth(raw){
  let m=raw.match(/^([ \t]*)(?:[-+*]|\d+[.)]|\[-\])[ \t]+/);
  if(!m)return null;
@@ -1032,6 +1039,7 @@ function transformLines(indent){
      if(parentAbove===null||depth>parentAbove+2)return;
    }
  }
+ {const moved=new Set();for(let i=0;i<edited.length;i++)if(edited[i]!==lines[i])moved.add(i);renumberOrdered(edited,first,i=>moved.has(i))}
  if(edited.every((value,i)=>value===lines[i]))return;
  checkpoint('indent');
  let remap=pos=>{
