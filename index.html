@@ -177,7 +177,9 @@ body.dark{--stg-purple:#a98bff;--stg-blue:#79a8ff;--stg-green:#5fd08a;--stg-oran
    focusing a quote must never push its text to the right. */
 .editor .md-line.quote-line.md-active>.md-prefix{display:inline;position:absolute;left:4px;top:0;white-space:pre;line-height:1.75}
 .editor .md-line.line-divider{border-top:1px solid var(--line);min-height:4px;margin:25px 0}
-.editor .md-line.line-divider.rule-hidden>.md-content{display:none}
+/* The rule's source (---, ___, ***) shows only while the caret is on its line. */
+.editor .md-line.line-divider:not(.md-active)>.md-content{display:none}
+.editor .md-line.line-divider.md-active>.md-content{color:var(--muted);font-size:.85em}
 .editor .md-line.line-divider.md-active{border-color:var(--accent)}
 .editor .md-line.code-line{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;background:var(--panel2);border-left:2px solid var(--line);line-height:1.65;font-size:13px;min-height:1.65em;margin:0;padding:2px 13px;tab-size:2}
 .editor .md-line.line-fence{color:var(--muted)}
