@@ -1667,7 +1667,7 @@ function queryValues(r,v){const under=t=>t===v||tagAncestors(t).includes(v),own=
  if(!out.length)for(const c of idx.get(k0)?.kids||[])if(has(idx.get(c.k)))add(c.title,c.list);return out}
 function queryCounts(res,v){const cnt=new Map(),up=new Map(),bump=k=>cnt.set(k,(cnt.get(k)||0)+1);let none=0;
  for(const r of res){const vals=queryValues(r,v);if(!vals.length){none++;continue}const nodes=new Set;
-  for(const x of vals){if(!x.tag){nodes.add('n:'+x.title);continue}if(x.tag===v)continue;let t=x.tag;while(t&&t!==v&&!nodes.has('t:'+t)){nodes.add('t:'+t);const p=tagParents(t).find(a=>a===v||tagAncestors(a).includes(v));if(p&&p!==v)up.set('t:'+t,'t:'+p);t=p}}
+  for(const x of vals){if(!x.tag){nodes.add('n:'+x.title);continue}if(x.tag===v)continue;let t=x.tag;while(t&&t!==v&&!nodes.has('t:'+t)){nodes.add('t:'+t);const ps=tagParents(t).filter(a=>a===v||tagAncestors(a).includes(v)),p=ps.find(a=>a!==v)||ps[0];if(p&&p!==v)up.set('t:'+t,'t:'+p);t=p}}
   if(!nodes.size){none++;continue}nodes.forEach(bump)}
  const kids=k=>[...cnt.keys()].filter(c=>(up.get(c)||null)===k).sort((a,b)=>cnt.get(b)-cnt.get(a)||a.localeCompare(b,'pt-BR')),rows=[],walk=(k,d)=>{for(const c of kids(k)){rows.push({key:c,tag:c.startsWith('t:')?c.slice(2):null,title:c.startsWith('n:')?c.slice(2):null,n:cnt.get(c),depth:d});walk(c,d+1)}};
  walk(null,0);return {rows,none,max:Math.max(1,...rows.map(r=>r.n))}}
