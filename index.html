@@ -2020,6 +2020,31 @@ document.addEventListener('touchmove',e=>{const s=pageSwipe;if(!s||e.touches.len
 function endPageSwipe(cancel){const s=pageSwipe;pageSwipe=null;if(!s||!s.mode)return;finishSwipe(s,!cancel&&(s.p>.4||(s.v>.35&&s.p>.05))&&!(s.v<-.35))}
 document.addEventListener('touchend',()=>endPageSwipe(false),{passive:true});
 document.addEventListener('touchcancel',()=>endPageSwipe(true),{passive:true});
+// Pull to refresh (as in the wine app): on a touch screen, pulling down a screen already at its top
+// reloads the app, after saving the open note. Made deliberate so it does not fire by accident: the
+// screen must have been still for a moment, the finger must go almost straight down, a long pull,
+// released while still down there.
+(()=>{if(!('ontouchstart' in window))return;
+ const LIMIT=170,SLACK=28,DRAG=.42,STILL_MS=450,SIDEWAYS=.6;
+ const scrollsY=el=>{if(el.scrollHeight<=el.clientHeight+1)return false;const o=getComputedStyle(el).overflowY;return o==='auto'||o==='scroll'||o==='overlay'};
+ const atTop=t=>{for(let el=t;el&&el instanceof Element;el=el.parentElement){if(el.closest('input,textarea,select,dialog,.dropdown,.outline-panel,.kot-pane'))return false;if(scrollsY(el)&&el.scrollTop>0)return false;
+   for(const sib of el.parentElement?.children||[])if(sib!==el&&sib.scrollTop>0&&sib.offsetParent!==null&&scrollsY(sib))return false}return true};
+ const hint=document.createElement('div');hint.setAttribute('aria-hidden','true');
+ hint.style.cssText='position:fixed;top:0;left:50%;z-index:9999;width:36px;height:36px;margin-left:-18px;border-radius:50%;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--accent);pointer-events:none;transform:translateY(-60px);opacity:0';
+ hint.textContent='↓';document.body.appendChild(hint);
+ let y0=null,x0=0,dy=0,scrolledAt=0;
+ const hide=()=>{hint.style.transition='transform .2s,opacity .2s';hint.style.opacity='0';hint.style.transform='translateY(-60px)'};
+ const show=px=>{if(px<SLACK){hide();return}const y=Math.min((px-SLACK)*DRAG,70);hint.style.transition='none';hint.style.opacity=String(Math.min((px-SLACK)/(LIMIT-SLACK),1));hint.style.transform=`translateY(${y-40}px) rotate(${px>=LIMIT?180:0}deg)`};
+ document.addEventListener('scroll',()=>{scrolledAt=Date.now()},{passive:true,capture:true});
+ document.addEventListener('touchstart',e=>{y0=null;dy=0;if(e.touches.length!==1||Date.now()-scrolledAt<STILL_MS||!atTop(e.target))return;const sel=getSelection();if(sel&&!sel.isCollapsed)return;y0=e.touches[0].clientY;x0=e.touches[0].clientX},{passive:true});
+ document.addEventListener('touchmove',e=>{if(y0==null)return;if(e.touches.length!==1||pageSwipe?.mode){y0=null;dy=0;hide();return}
+   dy=e.touches[0].clientY-y0;if(dy<=0){if(dy<-8)y0=null;hide();return}
+   if(Math.abs(e.touches[0].clientX-x0)>Math.max(24,dy*SIDEWAYS)){y0=null;dy=0;hide();return}show(dy)},{passive:true});
+ const end=()=>{const go=y0!=null&&dy>=LIMIT;y0=null;dy=0;if(!go){hide();return}
+   hint.style.transition='none';hint.textContent='↻';hint.style.opacity='1';hint.style.transform='translateY(30px)';
+   try{flush()}catch{}location.reload()};
+ document.addEventListener('touchend',end,{passive:true});document.addEventListener('touchcancel',()=>{y0=null;dy=0;hide()},{passive:true});
+})();
 // With the list beside it, the phone menu stays open while you pick sections and folders.
 $('nav').addEventListener('click',()=>{const nav=$('nav');if(innerWidth<611&&nav.classList.contains('open'))setTimeout(()=>{if(!app.classList.contains('show-editor'))nav.classList.add('open')})},true);$('mobileBack').addEventListener('click',()=>app.classList.remove('show-editor'));
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('.dropdown,#moreButton,[data-cmd="heading"],[data-cmd="mark"]'))closeMenus();if(innerWidth<780&&!e.target.closest('#nav,#mobileNav'))$('nav').classList.remove('open')});
