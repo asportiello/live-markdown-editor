@@ -6,7 +6,7 @@ import {
   onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   sendPasswordResetEmail, signOut,
 } from 'firebase/auth';
-import { initializeFirestore, memoryLocalCache } from 'firebase/firestore';
+import { initializeFirestore, memoryLocalCache, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore';
 import { createEngine } from './engine.js';
 import { firebaseConfig, firestoreTransport } from './firestore.js';
 
@@ -15,7 +15,13 @@ const bridge = window.__notesBridge;
 function start() {
   const app = initializeApp(firebaseConfig);
   const auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] });
-  const db = initializeFirestore(app, { localCache: memoryLocalCache() });
+  // Keep the server's documents in IndexedDB: reopening the app then reads only the notes that
+  // changed since (within about half an hour), not all of them, which spares the daily quota.
+  // Firestore falls back to memory by itself when the browser refuses IndexedDB.
+  const db = initializeFirestore(app, {
+    localCache: typeof indexedDB === 'undefined' ? memoryLocalCache()
+      : persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+  });
   const ui = createUi();
   let engine = null;
 

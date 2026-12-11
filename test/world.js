@@ -91,6 +91,8 @@ export function makeDevice(world, name, notes, opts = {}) {
   const transport = {
     subscribe(onDocs, onError) {
       listener = onDocs; errorHandler = onError;
+      // A persistent cache answers first, with the documents as they were when it was filled.
+      if (dev.cache) { const docs = dev.cache; queueMicrotask(() => listener && listener(docs, { fromCache: true })); }
       queueMicrotask(() => dev.deliver([...world.server.keys()]));
       return () => { listener = null; };
     },
@@ -127,6 +129,8 @@ export function makeDevice(world, name, notes, opts = {}) {
   };
   // The server ends this device's listener with an error (Firestore's listeners do not recover).
   dev.breakListener = err => { const h = errorHandler; listener = null; errorHandler = null; h && h(err); };
+  // What a persistent cache would hold right now.
+  dev.snapshotCache = () => { dev.cache = snapshot([...world.server.keys()]); };
   dev.releaseOne = () => { const docs = dev.held.shift(); if (docs) listener(docs, { fromCache: false }); };
   dev.goOffline = () => { dev.online = false; listener && listener([], { fromCache: true }); };
   dev.goOnline = () => {

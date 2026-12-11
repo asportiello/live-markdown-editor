@@ -273,3 +273,21 @@ test('a refused commit (server version not seen yet) is retried with growing wai
   await w.settle();
   assertConverged(w);
 });
+
+test('reopened with a stale persistent cache: old cached versions change nothing, the server ones win, pending edits go up', async () => {
+  const w = makeWorld();
+  const a = makeDevice(w, 'A', seeds()), b = makeDevice(w, 'B', seeds());
+  a.start(); b.start(); await w.settle();
+  a.snapshotCache();                                  // cache filled, then A closes
+  a.engine.stop();
+  b.edit('welcome', '# Bem-vindo\n\nde B');          // changes A has not seen
+  await w.settle();
+  a.notes.find(n => n.id === 'tasks').md = '# Tarefas\n- feita com A fechado';
+  a.notes.find(n => n.id === 'tasks').updatedAt = stamp();
+  a.start();                                          // cache first, server after
+  await w.settle();
+  assert.equal(a.notes.find(n => n.id === 'welcome').md, '# Bem-vindo\n\nde B');
+  assert.equal(b.notes.find(n => n.id === 'tasks').md, '# Tarefas\n- feita com A fechado');
+  assert.ok(!a.notes.some(n => /conflito/.test(n.md)), 'no conflict copies');
+  assertConverged(w);
+});
