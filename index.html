@@ -243,6 +243,8 @@ body.dark{--stg-purple:#a98bff;--stg-blue:#79a8ff;--stg-green:#5fd08a;--stg-oran
 .editor .md-line.code-line .code-language:before{content:attr(data-lang)}.editor .md-line.code-line .code-language{position:absolute;right:5px;top:0;font:10px ui-monospace,monospace;color:var(--muted);pointer-events:none}
 .editor .md-line.quote-line{margin-left:calc((var(--quote-depth,1) - 1)*17px)}.editor .md-line.quote-callout,.editor .md-line.quote-callout-cont{background:var(--accentweak);font-style:normal;color:var(--ink);padding-right:12px;border-left-width:4px}.editor .md-line .code-string{color:#b97442}.editor .md-line .code-number{color:#6290bb}.editor .md-line .code-keyword{color:#b26896;font-weight:600}.editor .md-line .code-comment{color:#8a9a8b;font-style:italic}.editor .kind-math sup,.editor .kind-math sub{font-size:.75em}.editor .md-line .md-visual{display:block;margin:8px 0 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);max-width:100%;cursor:default}
 .editor .md-line .md-visual[hidden]{display:none}
+/* Consultas: outside the caret, a query block shows only its results. */
+.editor .md-line.q-src:not(.q-open){display:none}.editor .md-line.q-host:not(.q-open){display:block}.editor .md-line.q-host:not(.q-open)>:not(.q-widget){display:none}.editor .md-line.code-line.q-host:not(.q-open){background:none;border:0;padding:0;margin:0;min-height:0}.editor .q-widget{display:block;margin:4px 0 14px;user-select:none;-webkit-user-select:none}
 .editor .kind-comment>.md-token-body{color:var(--muted);opacity:.45;font-size:.8em}
 .editor .kind-embed>.md-token-body{color:var(--accent);border-bottom:1px dashed var(--accent);cursor:pointer}
 .outline-panel{position:absolute;z-index:11;right:10px;top:10px;bottom:60px;width:min(280px,calc(100% - 12px));background:var(--panel);border-left:1px solid var(--line);box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column}
@@ -539,7 +541,7 @@ body .editor .md-line.list-line>.md-task-glyph.checked,body .sync-dialog button.
 <div id="linkMenu" class="dropdown" role="menu" aria-label="Ações do link"></div><div id="noteMenu" class="dropdown" role="menu" aria-label="Ações da nota"></div>
 <div id="wsTabMenu" class="dropdown" role="menu" aria-label="Ações da aba"></div>
 <div id="tagColorMenu" class="dropdown tag-color-menu" role="dialog" aria-label="Cor da supertag"></div>
-<dialog id="pluginsDialog" class="plugins-dialog" aria-labelledby="pluginsTitle"><header><strong id="pluginsTitle">Plugins</strong><button id="pluginsClose" type="button" aria-label="Fechar">×</button></header><label class="plugin-row"><span class="ico" data-icon="columns"></span><span class="plugin-text"><strong>Abas e painéis</strong><span>Até 3 painéis lado a lado, cada um com suas abas e o histórico ← →. Clique abre na mesma aba, ⌘-clique em nova aba e Alt-clique no painel ao lado. Arraste a divisória para mudar as larguras. Só no computador.</span><em id="slideNote"></em></span><input type="checkbox" id="slideToggle" role="switch" aria-label="Abas e painéis"/></label><label class="plugin-row kot-row"><span class="ico" data-icon="box"></span><span class="plugin-text"><strong>Kingdom of Tales: asset 3D</strong><span>Ao abrir uma nota com o nome de um asset do jogo (obstáculo, personagem, inimigo ou artefato, como Tronco gangorra ou Lobo mau), mostra o asset em 3D num painel à direita. Só no computador onde está o projeto: usa o servidor local dele, e fica ligado apenas nesta máquina.</span><em id="kotNote"></em></span><input type="checkbox" id="kotToggle" role="switch" aria-label="Kingdom of Tales: asset 3D"/></label><div class="plugin-sub kot-row"><span>Servidor</span><input id="kotUrl" type="url" spellcheck="false" autocomplete="off" placeholder="http://localhost:8766" aria-label="Endereço do servidor do Kingdom of Tales"/></div></dialog>
+<dialog id="pluginsDialog" class="plugins-dialog" aria-labelledby="pluginsTitle"><header><strong id="pluginsTitle">Plugins</strong><button id="pluginsClose" type="button" aria-label="Fechar">×</button></header><label class="plugin-row"><span class="ico" data-icon="columns"></span><span class="plugin-text"><strong>Abas e painéis</strong><span>Até 3 painéis lado a lado, cada um com suas abas e o histórico ← →. Clique abre na mesma aba, ⌘-clique em nova aba e Alt-clique no painel ao lado. Arraste a divisória para mudar as larguras. Só no computador.</span><em id="slideNote"></em></span><input type="checkbox" id="slideToggle" role="switch" aria-label="Abas e painéis"/></label><label class="plugin-row"><span class="ico" data-icon="search"></span><span class="plugin-text"><strong>Consultas</strong><span>Como o Dataview, sobre as supertags: um bloco de código consulta (três crases e “consulta”) lista as notas que batem. <b>##personagem -##inimigo</b> mostra os personagens que não são inimigos; <b>##a|##b</b> aceita qualquer uma; uma palavra solta filtra pelo texto. As tags filhas (##pai : ##filho) contam como o pai.</span></span><input type="checkbox" id="queryToggle" role="switch" aria-label="Consultas"/></label><label class="plugin-row kot-row"><span class="ico" data-icon="box"></span><span class="plugin-text"><strong>Kingdom of Tales: asset 3D</strong><span>Ao abrir uma nota com o nome de um asset do jogo (obstáculo, personagem, inimigo ou artefato, como Tronco gangorra ou Lobo mau), mostra o asset em 3D num painel à direita. Só no computador onde está o projeto: usa o servidor local dele, e fica ligado apenas nesta máquina.</span><em id="kotNote"></em></span><input type="checkbox" id="kotToggle" role="switch" aria-label="Kingdom of Tales: asset 3D"/></label><div class="plugin-sub kot-row"><span>Servidor</span><input id="kotUrl" type="url" spellcheck="false" autocomplete="off" placeholder="http://localhost:8766" aria-label="Endereço do servidor do Kingdom of Tales"/></div></dialog>
 <div class="toast" id="toast" aria-live="polite"></div>
 <input type="file" id="importFile" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden/>
 <input type="file" id="imageFile" accept="image/*" hidden/>
@@ -596,7 +598,10 @@ function toast(s){let a=$('toast');a.textContent=s;a.classList.add('show');clear
 // Smart tag colors: every smart tag in use gets its own color. The most used pick first; each
 // takes its name's color when free, else the next free one (colors repeat only past 8 tags).
 const SMART_COLORS=['purple','blue','green','orange','red','yellow','teal','pink'];
-const smartNames=n=>[...((n?.md||'').matchAll(/(?:^|\s)##([\p{L}\p{N}][\p{L}\p{N}_\/-]*)/gu))].map(m=>m[1].toLowerCase());
+// A ```consulta block (plugin Consultas) names supertags without giving them to its note.
+const QUERY_BLOCK=/^[ \t]*(`{3,}|~{3,})[ \t]*consulta[ \t]*$[\s\S]*?(?:^[ \t]*\1[ \t]*$|(?![\s\S]))/gmi;
+const stripQueries=md=>typeof md==='string'&&/consulta/i.test(md)?md.replace(QUERY_BLOCK,''):md;
+const smartNames=n=>[...(stripQueries(n?.md||'').matchAll(/(?:^|\s)##([\p{L}\p{N}][\p{L}\p{N}_\/-]*)/gu))].map(m=>m[1].toLowerCase());
 // Per-event caches (smart tag colors, generator index), rebuilt after any edit.
 let smartIdx=null,genIdx=null;var tagParIdx=null;function dropIdx(){smartIdx=genIdx=null;tagParIdx=null}
 // Supertag hierarchy: a line "##inimigo : ##chefe" (or "##personagem : ##aliado ##cavaleiro"), in any
@@ -642,7 +647,7 @@ function genIndex(){if(genIdx)return genIdx;const idx=new Map();try{for(const L 
  const pe=par&&idx.get(par.k);if(pe&&!pe.kids.some(c=>c.k===k))pe.kids.push({k,title:t,list:L.id,raw});stack.push({ind,k,t})}}}catch{return idx}genIdx=idx;setTimeout(()=>{genIdx=null},0);return idx}
 const genEntry=n=>n?genIndex().get(normalizeWikiName(title(n)))||null:null;
 // A note's own text, without its generator items (their tags belong to the notes they generate).
-const ownText=n=>!isMaster(n)?(n?.md||''):n.md.replace(/^[ \t]*\[-\][ \t].*$/gm,'').split('\n').filter(l=>!TAG_DECL.test(l)).join('\n');
+const ownText=n=>stripQueries(!isMaster(n)?(n?.md||''):n.md.replace(/^[ \t]*\[-\][ \t].*$/gm,'').split('\n').filter(l=>!TAG_DECL.test(l)).join('\n'));
 function tags(n){const own=[...ownText(n).matchAll(/(?:^|\s)##?([\p{L}\p{N}][\p{L}\p{N}_\/-]*)/gu)].map(m=>m[1].toLowerCase()),all=new Set([...own,...(genEntry(n)?.tags||[])]);for(const t of [...all])for(const a of tagAncestors(t))all.add(a);return [...all]}
 // Colored highlights, as in Bear: ==🟣text== (the emoji is part of the hidden marker).
 const HL_COLORS={'🔴':'red','🟠':'orange','🟡':'yellow','🟢':'green','🔵':'blue','🟣':'purple'},HL_COLOR=/^(?:🔴|🟠|🟡|🟢|🔵|🟣)/u;
@@ -933,6 +938,7 @@ function paintReveal(sel){const real=sel;if(readMode)sel={anchor:-2,focus:-2};
      (left!==right&&left<to&&right>from);
    el.classList.toggle('md-open',active);
  }
+ paintQueries(sel);
  $('listLevelsBtn')?.classList.toggle('hide',readMode||!isListLine(getLineAt(real.focus)));
  // Markup that just hid (the caret stepped out of a link) must not take the caret with it.
  if(!readMode&&!rendering&&document.activeElement===ed)keepCaretVisible(real);
@@ -1589,19 +1595,57 @@ function placeSuggest(p,pos){let r=caretRectAt(pos);if(!r){const b=getLineAt(pos
 function acceptWikiCompletion(index=wikiIndex){if(!wikiCandidate)return false;if(wikiCandidate.kind==='tag'){const m=wikiCandidate.matches[index];if(!m)return false;const {start,end}=wikiCandidate,space=/\s/.test(doc[end]||''),ins='##'+m.tag+(space?'':' ');wikiCandidate=null;$('wikiSuggest').classList.add('hide');replaceRange(start,end,ins,start+ins.length+(space?1:0),'wiki');return true}let note=wikiCandidate.matches[index];if(!note)return false;const {start,end}=wikiCandidate;wikiCandidate=null;$('wikiSuggest').classList.add('hide');
  // The caret goes right after the link (]]|).
  const link='[['+title(note)+']]';replaceRange(start,end,link,start+link.length,'wiki');return true}
+// Plugin "Consultas" (like Dataview, over the supertags). A block
+//   ```consulta
+//   ##personagem -##inimigo
+//   ```
+// lists the notes with ##personagem (or a child tag of it) and without ##inimigo. ##a|##b takes either;
+// a plain word must appear in the note. Items of master lists without a note yet come dimmed.
+var querySetting=(()=>{try{return localStorage.getItem(key+'-queries')!=='off'}catch{return true}})();
+let queryBlocks=[];
+const foldText=s=>String(s).normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('pt-BR');
+const TAG_TOKEN='[\\p{L}\\p{N}][\\p{L}\\p{N}_\\/-]*';
+function parseQuery(src){const q={all:[],any:[],none:[],words:[]},one=new RegExp('^##('+TAG_TOKEN+')$','u'),neg=new RegExp('^[-!]##('+TAG_TOKEN+')$','u'),or=new RegExp('^##'+TAG_TOKEN+'(?:\\|##'+TAG_TOKEN+')+$','u');
+ for(const line of String(src).split('\n')){const l=line.trim();if(!l||l.startsWith('//'))continue;for(const tok of l.split(/\s+/)){let m;
+  if((m=tok.match(neg)))q.none.push(m[1].toLowerCase());else if(or.test(tok))q.any.push(tok.split('|').map(t=>t.slice(2).toLowerCase()));else if((m=tok.match(one)))q.all.push(m[1].toLowerCase());else q.words.push(foldText(tok))}}
+ return q}
+function queryMatch(q,ts,text){const has=t=>ts.has(t);return q.all.every(has)&&q.any.every(g=>g.some(has))&&!q.none.some(has)&&q.words.every(w=>text.includes(w))}
+function runQuery(q,selfId){if(!q.all.length&&!q.any.length&&!q.none.length&&!q.words.length)return [];const out=[],seen=new Set();
+ for(const n of notes){if(n.deleted||n.archived||isMaster(n)||n.id===selfId)continue;const t=title(n);
+  if(queryMatch(q,new Set(tags(n)),foldText(t+'\n'+ownText(n)))){out.push({title:t,id:n.id,tags:noteSmartTags(n)});seen.add(normalizeWikiName(t))}}
+ for(const L of notes){if(L.deleted||L.archived||!isMaster(L))continue;for(const raw of stripFM(L.md).split('\n')){const t=genSplit(raw)&&genTitle(raw);if(!t)continue;const k=normalizeWikiName(t);if(seen.has(k))continue;seen.add(k);if(genFind(t))continue;
+  const own=genIndex().get(k)?.tags||[],ts=new Set(own);for(const x of own)for(const a of tagAncestors(x))ts.add(a);
+  if(queryMatch(q,ts,foldText(t)))out.push({title:t,list:L.id,tags:own,pending:true})}}
+ return out.sort((a,b)=>a.title.localeCompare(b.title,'pt-BR'))}
+const tagInk=t=>tagHex(t)||TAG_HEX[smartColor(t)]||'#9652f0';
+const QUERY_CSS=':host{display:block}.q{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);padding:10px 12px 8px;font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,system-ui,sans-serif;letter-spacing:normal}header{display:flex;align-items:center;gap:8px;margin-bottom:6px}.terms{display:flex;align-items:center;gap:5px;flex-wrap:wrap;flex:1;min-width:0}.chip{font-size:12px;font-weight:650;line-height:1;padding:5px 8px;border-radius:7px;color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 30%,transparent)}.chip.neg{color:var(--muted);background:transparent;box-shadow:inset 0 0 0 1px var(--line)}.chip.neg b{color:var(--c);font-weight:650}i{font-style:normal;font-size:11px;color:var(--muted)}.word{font-size:12px;color:var(--muted)}.count{font-size:11.5px;color:var(--muted);white-space:nowrap}.edit{border:0;background:transparent;color:var(--muted);width:26px;height:26px;border-radius:7px;cursor:pointer;font-size:14px;flex:none}.edit:hover{background:var(--hover);color:var(--ink)}:host([data-read]) .edit{display:none}ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:1px 12px}li button{display:flex;align-items:center;gap:8px;width:100%;border:0;background:transparent;text-align:left;padding:5px 6px;border-radius:7px;font:inherit;color:var(--ink);cursor:pointer}li button:hover{background:var(--hover)}.dot{width:8px;height:8px;border-radius:50%;flex:none}.t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pending{opacity:.5}.empty{font-size:13px;color:var(--muted);padding:4px 6px}';
+// The results live in a shadow root: they add no text to the line, so offsets keep matching the Markdown.
+function queryWidget(src,editPos){const host=document.createElement('div');host.className='md-visual q-widget';host.contentEditable='false';host.toggleAttribute('data-read',readMode);
+ const root=host.attachShadow({mode:'open'}),q=parseQuery(src),res=runQuery(q,activeId),made=res.filter(r=>!r.pending).length,pend=res.length-made;
+ const chip=(t,neg)=>`<span class="chip${neg?' neg':''}" style="--c:${tagInk(t)}">${neg?'sem <b>'+escapeHtml(t)+'</b>':escapeHtml(t)}</span>`;
+ const terms=[...q.all.map(t=>chip(t)),...q.any.map(g=>g.map(t=>chip(t)).join('<i>ou</i>')),...q.none.map(t=>chip(t,true)),...q.words.map(w=>`<span class="word">“${escapeHtml(w)}”</span>`)].join('');
+ root.innerHTML=`<style>${QUERY_CSS}</style><div class="q"><header><span class="terms">${terms||'<span class="word">Consulta vazia: escreva ##tags, -##tags para excluir.</span>'}</span><span class="count">${made} ${made===1?'nota':'notas'}${pend?` · ${pend} sem nota`:''}</span><button class="edit" data-edit title="Editar consulta" aria-label="Editar consulta">✎</button></header>${res.length?`<ul>${res.map(r=>`<li><button ${r.pending?`class="pending" data-list="${escapeHtml(r.list)}" title="Ainda sem nota: abre a lista"`:`data-id="${escapeHtml(r.id)}"`}><span class="dot" style="background:${r.tags[0]?tagInk(r.tags[0]):'var(--line)'}"></span><span class="t">${escapeHtml(r.title)}</span></button></li>`).join('')}</ul>`:(terms?'<div class="empty">Nenhuma nota.</div>':'')}</div>`;
+ host.addEventListener('mousedown',e=>{e.preventDefault();e.stopPropagation()});host.addEventListener('pointerdown',e=>e.stopPropagation());
+ root.addEventListener('click',e=>{e.stopPropagation();const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-edit')){ed.focus();setSelection(editPos,editPos,true);return}const n=notes.find(x=>x.id===(b.dataset.id||b.dataset.list));if(n)goToNote(n)});
+ return host}
+function paintQueries(sel){if(!queryBlocks.length)return;const left=Math.min(sel.anchor,sel.focus),right=Math.max(sel.anchor,sel.focus);for(const b of queryBlocks){const open=!readMode&&left<=b.to&&right>=b.from;for(const e of b.els)e.classList.toggle('q-open',open);b.host.toggleAttribute('data-read',readMode)}}
 function refreshRichPreviews(){
  // The visual previews contain only canvases/images, so textContent stays identical to Markdown.
- let fenceStart=-1,language='';for(const line of lineData){const el=line.el;
-  el.querySelectorAll(':scope > .md-visual,:scope > .md-render-image').forEach(n=>n.remove());
+ let fenceStart=-1,language='';queryBlocks=[];for(const line of lineData){const el=line.el;
+  el.querySelectorAll(':scope > .md-visual,:scope > .md-render-image').forEach(n=>n.remove());el.classList.remove('q-src','q-host','q-open');
   if(line.info.type==='fence'){
    if(fenceStart<0){fenceStart=line.i;language=line.info.language.toLowerCase()}
-   else{if(['mermaid','mmd'].includes(language))drawMermaidPreview(el,lineData.slice(fenceStart+1,line.i).map(l=>l.raw).join('\n'));fenceStart=-1;language=''}
+   else{if(['mermaid','mmd'].includes(language))drawMermaidPreview(el,lineData.slice(fenceStart+1,line.i).map(l=>l.raw).join('\n'));
+    else if(language==='consulta'&&querySetting){const body=lineData.slice(fenceStart+1,line.i),els=lineData.slice(fenceStart,line.i+1).map(l=>l.el),first=body[0],host=queryWidget(body.map(l=>l.raw).join('\n'),first?first.start+first.raw.length:lineData[fenceStart].start);
+     for(const e of els)e.classList.add('q-src');el.classList.add('q-host');el.appendChild(host);queryBlocks.push({from:lineData[fenceStart].start,to:line.start+line.raw.length,els,host})}
+    fenceStart=-1;language=''}
   }
   if(line.info.type==='plain'&&/^\s*!\[.+?\]\(https?:\/\/[^\s)]+\)\s*$/.test(line.raw)){
    const m=line.raw.match(/^\s*!\[(.*?)\]\((https?:\/\/[^\s)]+)\)\s*$/),img=document.createElement('img');img.className='md-render-image';img.src=m[2];img.alt=m[1];img.contentEditable='false';img.loading='lazy';img.referrerPolicy='no-referrer';el.appendChild(img)
   }
   if(line.raw.includes('![[')){const m=line.raw.match(/!\[\[([^\]]+)\]\]/);if(m){let note=resolveWiki(m[1]);if(note){let canvas=document.createElement('canvas');canvas.className='md-visual';canvas.contentEditable='false';canvas.width=650;canvas.height=95;canvas.style.width='100%';canvas.style.height='auto';let ctx=canvas.getContext('2d');ctx.fillStyle='#e7d6ca';ctx.fillRect(0,0,650,95);ctx.fillStyle='#493830';ctx.font='bold 19px sans-serif';ctx.fillText(title(note).slice(0,50),18,33);ctx.font='15px sans-serif';ctx.fillText(preview(note).slice(0,79),18,66);el.appendChild(canvas)}}}
  }
+ paintQueries(selectionState);
 }
 function drawMermaidPreview(el,source){if(!/^\s*(?:flowchart|graph)\s+(?:TD|TB|LR|RL)/i.test(source))return;const matches=[...source.matchAll(/([A-Za-z][\w]*)\s*(?:\[([^\]]+)\]|\(([^)]+)\))?\s*(?:-->|---|==>)\s*([A-Za-z][\w]*)(?:\[([^\]]+)\]|\(([^)]+)\))?/g)];if(!matches.length)return;
  let keys=[],labels=new Map();for(const m of matches){for(const [id,text] of [[m[1],m[2]||m[3]],[m[4],m[5]||m[6]]]){if(!keys.includes(id))keys.push(id);if(text)labels.set(id,text)}}keys=keys.slice(0,14);
@@ -1919,8 +1963,9 @@ function wsMount(){const sc=$('paperScroll');ws.home=document.createComment('pap
  ws.busy=true;try{ws.st.leaves.forEach((L,li)=>{const id=wsNote(L);if(li!==ws.st.act&&id&&!ws.snaps.has(id)){choose(id)}})}finally{ws.busy=false}wsGo();renderList()}
 function slideApply(){try{const want=slideSetting&&innerWidth>=WS_MIN;if(want&&!ws.el)wsMount();else if(!want&&ws.el){const sc=$('paperScroll'),top=sc.scrollTop;ws.home.after(sc);sc.scrollTop=top;ws.el.remove();ws.home.remove();ws.el=ws.home=null;ws.snaps.clear();document.body.classList.remove('ws-on');renderList()}}catch(err){wsFail(err)}}
 function setSlideTabs(on){slideSetting=!!on;try{localStorage.setItem(key+'-slide',on?'on':'off')}catch{}slideApply();if(on&&innerWidth<WS_MIN)toast('Abas e painéis funciona em telas mais largas.');else toast(on?'Abas e painéis ligado':'Abas e painéis desligado')}
-function openPlugins(){const d=$('pluginsDialog'),t=$('slideToggle');t.checked=slideSetting;$('kotToggle').checked=!!kot?.on;$('kotUrl').value=kot?.base||'';kotProbe();const narrow=innerWidth<WS_MIN;$('slideNote').textContent=narrow?'Disponível em telas mais largas (computador).':'';d.classList.toggle('narrow',narrow);icons();if(d.showModal)d.showModal();else d.setAttribute('open','')}
+function openPlugins(){const d=$('pluginsDialog'),t=$('slideToggle');t.checked=slideSetting;$('queryToggle').checked=querySetting;$('kotToggle').checked=!!kot?.on;$('kotUrl').value=kot?.base||'';kotProbe();const narrow=innerWidth<WS_MIN;$('slideNote').textContent=narrow?'Disponível em telas mais largas (computador).':'';d.classList.toggle('narrow',narrow);icons();if(d.showModal)d.showModal();else d.setAttribute('open','')}
 $('slideToggle').addEventListener('change',e=>setSlideTabs(e.target.checked));
+$('queryToggle').addEventListener('change',e=>{querySetting=e.target.checked;try{localStorage.setItem(key+'-queries',querySetting?'on':'off')}catch{}refreshRichPreviews();toast(querySetting?'Consultas ligadas':'Consultas desligadas')});
 // Plugin "Kingdom of Tales: asset 3D": a pane at the right shows the game asset named like the open note.
 // The page comes from the project's local server: nota.html?name=… finds the asset, tells this window
 // ({type:'kot-asset', name, found, id}) and opens the 3D showcase on it. Only a name goes in the address.
