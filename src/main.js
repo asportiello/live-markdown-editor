@@ -58,7 +58,7 @@ function start() {
   ui.onSignUp = (email, pass) => createUserWithEmailAndPassword(auth, email, pass);
   ui.onReset = email => sendPasswordResetEmail(auth, email);
   ui.onSignOut = () => signOut(auth);
-  ui.onSyncNow = () => engine && engine.pushNow();
+  ui.onSyncNow = () => engine && engine.retryNow();
 }
 
 // ---------------------------------------------------------------- UI
@@ -159,7 +159,8 @@ function createUi() {
   function render() {
     const state = user ? status.state : 'off';
     entry.dataset.state = state;
-    label.textContent = LABELS[state] || LABELS.off;
+    const quota = state === 'error' && /resource-exhausted/.test(String(status.error && status.error.code));
+    label.textContent = quota ? 'Cota do servidor esgotada' : LABELS[state] || LABELS.off;
     count.textContent = user && status.pending ? String(status.pending) : '';
     entry.title = user ? `${LABELS[state]} · ${user.email}` : 'Entrar para sincronizar entre dispositivos';
     outForm.hidden = !!user; inForm.hidden = !user;
@@ -167,7 +168,8 @@ function createUi() {
       inForm.querySelector('.who').textContent = 'Conectado como ' + user.email;
       const pend = status.pending ? ` · ${status.pending} ${status.pending === 1 ? 'nota pendente' : 'notas pendentes'}` : '';
       inForm.querySelector('.state').textContent = (LABELS[state] || '') + pend +
-        (state === 'offline' ? '. As alterações serão enviadas quando a conexão voltar.' : '');
+        (state === 'offline' ? '. As alterações serão enviadas quando a conexão voltar.' : '') +
+        (quota ? '. O limite diário gratuito do Firebase acabou; as notas ficam salvas aqui e sobem sozinhas quando ele renovar.' : '');
     }
   }
 

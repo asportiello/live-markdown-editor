@@ -172,7 +172,10 @@ export function createEngine({
   const rev = Object.assign(Object.create(null), saved.rev || {});
   const inflight = new Map(); // id -> hash being committed
   let ready = false, connected = false, stopped = false;
-  let timer = null, timerAt = 0, failures = 0, error = null;
+  let timer = null, timerAt = 0, failures = 0, error = null, commitError = null;
+  // After a failed or refused commit nothing is pushed before holdUntil, whoever asks (each
+  // attempt costs the server a read, and edits, snapshots and tab switches ask all the time).
+  let holdUntil = 0;
   let unsubscribe = null, relisten = null, listenFailures = 0;
 
   const save = () => store.save({ base: { ...base }, rev: { ...rev } });
@@ -194,11 +197,11 @@ export function createEngine({
     if (stopped) return;
     const pending = dirtyCount();
     let state;
-    if (error) state = 'error';
+    if (error || commitError) state = 'error';
     else if (!connected) state = 'offline';
     else if (!ready || pending || inflight.size) state = 'syncing';
     else state = 'synced';
-    onStatus({ state, pending, error });
+    onStatus({ state, pending, error: error || commitError });
   }
 
   function onDocs(docs, meta = {}) {
@@ -236,6 +239,7 @@ export function createEngine({
       justConnected = !connected && !meta.fromCache;
       connected = !meta.fromCache;
       if (connected) { ready = true; error = null; listenFailures = 0; }
+      if (justConnected) { failures = 0; holdUntil = 0; }
     }
     report();
     if (connected) schedule(justConnected ? 0 : delay);
@@ -259,7 +263,8 @@ export function createEngine({
   // about once per `delay` instead of waiting for a pause.
   function schedule(ms = delay) {
     if (stopped) return;
-    const at = clock() + ms;
+    const at = Math.max(clock() + ms, holdUntil);
+    ms = at - clock();
     if (timer !== null) {
       if (timerAt <= at) return;
       clearTimer(timer);
@@ -271,6 +276,7 @@ export function createEngine({
   function push() {
     if (stopped) return;
     if (!ready || !connected) { report(); return; }
+    if (clock() < holdUntil) { schedule(0); return; } // a timer set before the back-off
     const ids = new Set();
     for (const note of bridge.getNotes()) {
       ids.add(note.id);
@@ -286,13 +292,20 @@ export function createEngine({
     report();
   }
 
+  // Waits delay, 2×, 4×… up to a minute after failures in a row.
+  function backOff() {
+    failures++;
+    holdUntil = clock() + Math.min(60000, delay * 2 ** Math.min(failures - 1, 5));
+    schedule(0);
+  }
+
   function commit(id, expected, data, h) {
     inflight.set(id, h);
     transport.commit(id, expected, data, h).then(res => {
       if (stopped) return;
       inflight.delete(id);
       if (res && res.ok) {
-        failures = 0;
+        failures = 0; holdUntil = 0; commitError = null;
         if (res.rev !== undefined) rev[id] = Math.max(rev[id] ?? 0, res.rev);
         if (h === PURGED) {
           if (!bridge.getNotes().some(n => n.id === id)) { delete base[id]; clearPurged(id); }
@@ -302,16 +315,16 @@ export function createEngine({
       } else {
         // The server holds a version we have not seen yet; the listener
         // delivers it, resolves it, and the retry pushes the result.
-        schedule(delay);
+        backOff();
       }
       report();
     }, err => {
       if (stopped) return;
       inflight.delete(id);
-      failures++;
-      if (err && /permission|unauthenticated/i.test(String(err.code || err.message))) error = err;
+      // Out of quota, or not allowed: say so instead of "syncing" forever.
+      if (err && /permission|unauthenticated|resource-exhausted|quota/i.test(String(err.code || err.message))) commitError = err;
+      backOff();
       report();
-      schedule(Math.min(60000, 2000 * 2 ** Math.min(failures, 5)));
     });
   }
 
@@ -321,6 +334,8 @@ export function createEngine({
   return {
     schedule,
     pushNow: () => schedule(0),
+    // The user asked: try now, even during a back-off.
+    retryNow() { holdUntil = 0; schedule(0); },
     stop() {
       stopped = true;
       if (timer !== null) clearTimer(timer);

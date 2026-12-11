@@ -238,3 +238,38 @@ test('a listener ended by an error is restarted, and edits blocked behind it go 
   assert.equal(a.notes.find(n => n.id === 'welcome').md, '# Bem-vindo\n\nB depois');
   assertConverged(w);
 });
+
+test('out of quota: retries back off (edits do not hurry them), the state says error, and it all goes up after', async () => {
+  const w = makeWorld();
+  let last = null;
+  const a = makeDevice(w, 'A', seeds(), { engine: { onStatus: s => { last = s; } } }), b = makeDevice(w, 'B', seeds());
+  a.start(); b.start(); await w.settle();
+  w.quotaOut = true; w.attempts = 0;
+  for (let i = 0; i < 600; i++) {            // ten minutes of typing, one edit a second
+    a.edit('welcome', '# Bem-vindo\n\n' + 'x'.repeat(i));
+    await w.advance(1000);
+  }
+  assert.ok(w.attempts <= 20, `attempts while out of quota: ${w.attempts}`);
+  assert.equal(last.state, 'error');
+  assert.equal(last.error.code, 'resource-exhausted');
+  w.quotaOut = false;
+  await w.advance(61000);
+  assert.equal(last.state, 'synced');
+  assert.equal(b.notes.find(n => n.id === 'welcome').md, '# Bem-vindo\n\n' + 'x'.repeat(599));
+  assertConverged(w);
+});
+
+test('a refused commit (server version not seen yet) is retried with growing waits', async () => {
+  const w = makeWorld();
+  const a = makeDevice(w, 'A', seeds()), b = makeDevice(w, 'B', seeds());
+  a.start(); b.start(); await w.settle();
+  a.lagEchoes = true;                          // A never hears about B's edit
+  b.edit('welcome', '# Bem-vindo\n\nB'); await w.settle();
+  w.attempts = 0;
+  a.edit('welcome', '# Bem-vindo\n\nA');
+  await w.advance(600000);
+  assert.ok(w.attempts <= 20, `refused attempts in ten minutes: ${w.attempts}`);
+  a.lagEchoes = false; while (a.held.length) a.releaseOne();
+  await w.settle();
+  assertConverged(w);
+});

@@ -99,6 +99,8 @@ export function makeDevice(world, name, notes, opts = {}) {
       return new Promise((resolve, reject) => {
         world.setTimer(() => {
           if (!dev.online) return reject(Object.assign(new Error('offline'), { code: 'unavailable' }));
+          world.attempts = (world.attempts || 0) + 1;
+          if (world.quotaOut) return reject(Object.assign(new Error('Quota exceeded.'), { code: 'resource-exhausted' }));
           world.commits++;
           const cur = world.server.get(id);
           const curH = cur ? hashData(id, cur) : undefined;   // as src/firestore.js does
