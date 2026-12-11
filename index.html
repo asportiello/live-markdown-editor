@@ -1158,7 +1158,11 @@ function goVertical(dir,extend){
    }
  }
  if(!target)return;
+ // From a line's start, ↑/↓ go to the start of the row they reach (|[[Ateliê → |[[Campo), whatever
+ // the markers' hidden width does to x.
  let next=closestCaretInRow(target,verticalGoalX);
+ const vs=visualStart(line),lead=line.el?.querySelector(`.md-token[data-from="${vs}"]`);
+ if(pos===vs||(lead&&pos===+lead.dataset.bodyStart)){const tl=getLineAt(target.positions[0].pos),first=Math.min(...target.positions.map(q=>q.pos));next=visualRowsForLine(tl)[0]?.y===target.y?visualStart(tl):first}
  setSelection(extend?s.anchor:next,next,true);paintReveal({anchor:extend?s.anchor:next,focus:next});
  keepNavigationCaretVisible(next);
 }
