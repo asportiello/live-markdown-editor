@@ -832,7 +832,7 @@ function isTableBody(raw){let t=tableParts(raw);return !!(t&&t.count>=2)}
 function renderTableCells(parent,raw,base,sel){let parts=tableParts(raw);if(!parts){parent.textContent=raw;return}let pos=0;for(let i=0;i<parts.segments.length;i++){let part=parts.segments[i],at=pos;pos+=part.length;if(i%2)parent.appendChild(mk('span','md-table-pipe',part));else{let c=mk('span','md-table-cell'),lead=part.match(/^[ \t]*/)[0];if(lead===part&&part)lead=part.slice(0,1);let trail=part.slice(lead.length).match(/[ \t]*$/)[0],core=part.slice(lead.length,part.length-trail.length);c.dataset.from=base+at;c.dataset.to=base+pos;c.dataset.coreStart=base+at+lead.length;c.dataset.coreEnd=base+at+lead.length+core.length;if(lead)c.appendChild(mk('span',core?'md-cell-pad':'md-cell-space',lead));inlineToDOM(c,core,base+at+lead.length,sel);if(trail)c.appendChild(mk('span','md-cell-pad',trail));if(!part)c.appendChild(document.createElement('br'));if((i===0&&raw.startsWith('|'))||(i===parts.segments.length-1&&raw.endsWith('|')))c.classList.add('md-table-empty');parent.appendChild(c)}}}
 function inlineToDOM(parent,source,base,sel,depth=0){let buf='',bufBase=0;
  function emit(){if(buf){parent.appendChild(document.createTextNode(buf));buf=''}}
- function token(kind,open,body,close,offset,recursive=true){emit();let wrap=mk('span','md-token kind-'+kind);wrap.dataset.from=offset;wrap.dataset.bodyStart=offset+open.length;wrap.dataset.bodyEnd=offset+open.length+body.length;wrap.dataset.to=offset+open.length+body.length+close.length;let revealing= (sel.anchor>=offset&&sel.anchor<=offset+open.length+body.length+close.length)||(sel.focus>=offset&&sel.focus<=offset+open.length+body.length+close.length)||(sel.anchor!==sel.focus&&Math.min(sel.anchor,sel.focus)<offset+open.length+body.length+close.length&&Math.max(sel.anchor,sel.focus)>offset);if(revealing)wrap.classList.add('md-open');wrap.appendChild(marker(open));let mid=mk('span','md-token-body');if(recursive&&depth<6)inlineToDOM(mid,body,offset+open.length,sel,depth+1);else mid.textContent=body;wrap.appendChild(mid);wrap.appendChild(marker(close));parent.appendChild(wrap)}
+ function token(kind,open,body,close,offset,recursive=true){emit();let wrap=mk('span','md-token kind-'+kind);wrap.dataset.from=offset;wrap.dataset.bodyStart=offset+open.length;wrap.dataset.bodyEnd=offset+open.length+body.length;wrap.dataset.to=offset+open.length+body.length+close.length;let revealing= (sel.anchor>offset&&sel.anchor<=offset+open.length+body.length+close.length)||(sel.focus>offset&&sel.focus<=offset+open.length+body.length+close.length)||(sel.anchor!==sel.focus&&Math.min(sel.anchor,sel.focus)<offset+open.length+body.length+close.length&&Math.max(sel.anchor,sel.focus)>offset);if(revealing)wrap.classList.add('md-open');wrap.appendChild(marker(open));let mid=mk('span','md-token-body');if(recursive&&depth<6)inlineToDOM(mid,body,offset+open.length,sel,depth+1);else mid.textContent=body;wrap.appendChild(mid);wrap.appendChild(marker(close));parent.appendChild(wrap)}
  for(let i=0;i<source.length;){let rem=source.slice(i),abs=base+i;if(source[i]==='\\'&&i+1<source.length){buf+=source.slice(i,i+2);i+=2;continue}
  let callout=rem.match(/^\[!([A-Za-z]+)\]/);if(callout){emit();parent.appendChild(mk('span','callout-badge',callout[0]));i+=callout[0].length;continue}
  let comment=rem.match(/^%%([\s\S]*?)%%/);if(comment){token('comment','%%',comment[1],'%%',abs,false);i+=comment[0].length;continue}
@@ -910,8 +910,10 @@ function paintReveal(sel){const real=sel;if(readMode)sel={anchor:-2,focus:-2};
  }
  for(const el of ed.querySelectorAll('.md-token')){
    const from=+el.dataset.from,to=+el.dataset.to;
-   // A caret touching a token (|[[…]] or […]]|) shows its markers too: it stays visible beside them.
-   const active=(sel.anchor>=from&&sel.anchor<=to)||(sel.focus>=from&&sel.focus<=to)||
+   // A caret just after a token (…]]|) shows its markers: at a line's end it would not be drawn after
+   // hidden ones. Just before one (|[[…) they stay hidden: the caret shows before the text, and ↑/↓
+   // landing at a line's start do not shift it.
+   const active=(sel.anchor>from&&sel.anchor<=to)||(sel.focus>from&&sel.focus<=to)||
      (left!==right&&left<to&&right>from);
    el.classList.toggle('md-open',active);
  }
