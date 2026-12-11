@@ -1103,7 +1103,11 @@ function visualRowsForLine(line){
  // Each candidate maps back to an exact Markdown source offset. Positions
  // inside hidden inline delimiters have zero-height ranges and are ignored.
  for(let pos=first;pos<=end;pos++){
-   let r=caretRectAt(pos);if(!r)continue;
+   let r=caretRectAt(pos);
+   // A spot just before a closed token (|[[Mar) has nothing drawn beside its hidden markers: it is
+   // measured where the token's text starts, so ↑/↓ can land there (the markers then show).
+   for(let p=pos,g=0;!r&&g<4;g++){const t=line.el.querySelector(`.md-token[data-from="${p}"]`);if(!t)break;p=+t.dataset.bodyStart;r=caretRectAt(p)}
+   if(!r)continue;
    // One visual row = carets that overlap vertically. Their tops differ within a row when the font
    // size changes (a heading beside its marker, a link, a tag chip): grouping by top split one row
    // in two, and ↓ then landed on the same line's start.
