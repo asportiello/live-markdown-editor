@@ -1117,10 +1117,10 @@ function visualRowsForLine(line){
  }
  return rows.sort((a,b)=>a.y-b.y);
 }
-// Of spots at the same x (|[[Mar and [[|Mar while the link is closed), the later one: the caret lands
-// by the text, after the markers that then show, not before them.
+// Of spots at the same x (|[[Mar and [[|Mar while the link is closed), the first: the caret lands
+// before the markers, which then show.
 function closestCaretInRow(row,x){
- return row.positions.reduce((best,candidate)=>Math.abs(candidate.x-x)<=Math.abs(best.x-x)+0.5?candidate:best).pos;
+ return row.positions.reduce((best,candidate)=>Math.abs(candidate.x-x)<Math.abs(best.x-x)-0.5?candidate:best).pos;
 }
 // Tables: ↑/↓ go to the cell straight above/below, in the same column even when it is empty (a
 // cell of several lines is walked line by line first); into a table from outside, to the cell
