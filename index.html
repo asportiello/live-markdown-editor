@@ -708,7 +708,7 @@ function renameFile(n,raw){if(!n?.src)return;const old=title(n);const name=Strin
  // A first-line H1 that repeated the old name follows the new one.
  const lines=n.md.split('\n'),k=lines.findIndex(l=>l.trim()),h=k>=0&&lines[k].match(/^#[ \t]+(.*)$/);if(h&&normalizeWikiName(plain(h[1]))===normalizeWikiName(old)){lines[k]='# '+name;n.md=lines.join('\n');if(n.id===activeId){doc=n.md;renderEditor(0,0,false)}}
  for(const other of notes){if(other.id===n.id||other.src)continue;other.md=rewriteWikiLinks(other.md,old,name)}persist();renderNav();renderList();renderChrome();if(!$('outlinePanel').classList.contains('hide'))renderOutline();toast('Renomeado para '+name+'.md')}
-$('paperTitle').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.currentTarget.blur()}else if(e.key==='Escape'){e.preventDefault();e.currentTarget.textContent=title(findNote());e.currentTarget.blur()}});
+$('paperTitle').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();if(e.isComposing)return;e.currentTarget.blur();const n=findNote();if(n&&!n.deleted&&!readMode)enterBelowTitle(bodyStart())}else if(e.key==='Escape'){e.preventDefault();e.currentTarget.textContent=title(findNote());e.currentTarget.blur()}});
 $('paperTitle').addEventListener('blur',()=>renameFile(findNote(),$('paperTitle').textContent));
 $('paperTitle').addEventListener('paste',e=>{e.preventDefault();document.execCommand('insertText',false,(e.clipboardData?.getData('text/plain')||'').replace(/\s+/g,' '))});
 function renderChrome(){let n=findNote();$('paper').classList.toggle('hide',!n);$('noNote').classList.toggle('hide',!!n);$('formatbar').classList.toggle('hide',!n||n.deleted||readMode);ed.contentEditable=n&&!n.deleted&&!readMode?'true':'false';document.body.classList.toggle('reading',readMode);$('paper').classList.toggle('reading-view',readMode);$('readButton').setAttribute('aria-pressed',String(readMode));$('readButton').title=readMode?'Voltar à edição (⌘E)':'Modo leitura (⌘E)';$('paperDate').textContent=n?longDate(n.createdAt):'';renderPaperTitle(n);renderPaperMeta(n);wsRefresh();kotRefresh();$('breadcrumb').innerHTML=escapeHtml(sectionTitle())+' <span style="opacity:.5">/</span> <strong>'+escapeHtml(title(n))+'</strong>';$('pinButton').style.color=n?.pinned?'var(--accent)':'';$('pinMenuText').textContent=n?.pinned?'Desafixar nota':'Fixar nota';$('masterMenuText').textContent=isMaster(n)?'Deixar de ser master list':'Tornar master list';$('archiveMenuText').textContent=n?.archived?'Desarquivar nota':'Arquivar nota';$('deleteMenuText').textContent=n?.deleted?'Excluir definitivamente':n?.src?'Mover para o Lixo do Mac':'Mover para lixeira';countWords()}
@@ -958,7 +958,15 @@ function replaceRange(start,end,insert,caret=start+insert.length,kind='edit',for
 function replaceSelection(insert,kind='typing'){let s=selectionOffsets(),a=Math.min(s.anchor,s.focus),b=Math.max(s.anchor,s.focus);replaceRange(a,b,insert,a+insert.length,kind)}
 function doUndo(reverse=false){let src=reverse?redo:history,dst=reverse?history:redo;if(!src.length)return;genPending.clear();dst.push({md:doc,...selectionOffsets()});let state=src.pop();doc=state.md;lastKind='';renderEditor(state.anchor,state.focus,true);changed()}
 function currentLine(){return getLineAt(selectionOffsets().focus)}
+// Enter in the title (the H1 title line, or the file name above a file note) goes to an empty line
+// right below it: the blank line already there, or a new one.
+function enterBelowTitle(at){at=Math.min(at,doc.length);if(document.activeElement!==ed)ed.focus();
+ if(at===doc.length&&doc.length&&!doc.endsWith('\n')){replaceRange(at,at,'\n',at+1,'typing');return}
+ if(at===doc.length||doc[at]==='\n'){ed.focus();setSelection(at,at,true);return}
+ replaceRange(at,at,'\n',at,'typing')}
+function bodyStart(){const fe=fmEnd(doc);return fe<0?0:doc.split('\n').slice(0,fe+1).join('\n').length+1}
 function doEnter(soft=false){
+ if(!soft){const s0=selectionOffsets(),t=titleLine();if(t&&s0.anchor===s0.focus&&s0.focus>=t.start&&s0.focus<=t.start+t.raw.length){enterBelowTitle(t.start+t.raw.length+1);return}}
  let s=selectionOffsets(),a=Math.min(s.anchor,s.focus),b=Math.max(s.anchor,s.focus),line=getLineAt(a),info=line.info,col=a-line.start,atBodyStart=info.prefix.length;
  let prefix='';
  if(info.type==='code'){
