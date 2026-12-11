@@ -1986,14 +1986,38 @@ $('importFile').addEventListener('change',async e=>{let id;for(let f of e.target
 $('imageFile').addEventListener('change',e=>{let f=e.target.files?.[0];e.target.value='';if(!f)return;toast('Imagens locais não são incorporadas ao Markdown. Use um URL público.');let url=prompt('URL público da imagem:','https://');if(url&&/^https?:\/\//.test(url)){let name=f.name.replace(/[\]\[]/g,'');replaceSelection('!['+name+']('+url+')','format')}});
 $('mobileNav').addEventListener('click',()=>$('nav').classList.toggle('open'));
 // Phone swipes: right goes editor → list → menu (the list narrows beside it), left goes back.
+// The panel follows the finger; on release it finishes the move, or goes back when the drag was short and slow.
 let pageSwipe=null;
 function scrollsSideways(el){for(;el&&el!==document.body;el=el.parentElement){if(el.scrollWidth>el.clientWidth+2&&/auto|scroll/.test(getComputedStyle(el).overflowX))return true}return false}
-document.addEventListener('touchstart',e=>{pageSwipe=null;if(e.touches.length!==1||innerWidth>780)return;const t=e.target;if(t.closest?.('dialog,.dropdown,.formatbar,.outline-panel,.kot-pane,.note-row.open')||scrollsSideways(t))return;const p=e.touches[0];pageSwipe={x:p.clientX,y:p.clientY,t:Date.now(),row:!!t.closest?.('.note-row')}},{passive:true});
-document.addEventListener('touchend',e=>{const s=pageSwipe;pageSwipe=null;if(!s||e.changedTouches.length!==1)return;const p=e.changedTouches[0],dx=p.clientX-s.x,dy=p.clientY-s.y;if(Date.now()-s.t>700||Math.abs(dx)<60||Math.abs(dy)>Math.abs(dx)*.5)return;const sel=getSelection();if(sel&&!sel.isCollapsed&&$('editor').contains(sel.anchorNode))return;const nav=$('nav'),phone=innerWidth<611,editing=phone&&app.classList.contains('show-editor');
-  if(dx>0){if(editing){flush();app.classList.remove('show-editor')}else nav.classList.add('open')}
-  else if(nav.classList.contains('open'))nav.classList.remove('open');
-  else if(phone&&!editing&&!s.row&&activeId)app.classList.add('show-editor')},{passive:true});
-document.addEventListener('touchcancel',()=>{pageSwipe=null},{passive:true});
+function swipeEls(){return{nav:$('nav'),list:document.querySelector('.list-pane'),work:document.querySelector('.work')}}
+// p: 0 = where the gesture started, 1 = where it leads.
+function paintSwipe(s,p){const {nav,list,work}=swipeEls(),W=innerWidth,N=s.navW;
+ if(s.mode==='editorOut')work.style.transform=`translateX(${p*W}px)`;
+ else if(s.mode==='editorIn')work.style.transform=`translateX(${(1-p)*W}px)`;
+ else{const q=s.mode==='navIn'?p:1-p;nav.style.transform=`translateX(${(q-1)*N}px)`;if(s.phone)list.style.left=q*N+'px'}}
+function clearSwipeStyles(){const {nav,list,work}=swipeEls();for(const el of [nav,list,work]){el.style.transition='';el.style.transform='';el.style.left=''}work.style.visibility='';work.style.pointerEvents='';work.style.boxShadow=''}
+function finishSwipe(s,done){const {nav,list,work}=swipeEls(),ms=Math.round(120+180*(done?1-s.p:s.p)),ease=`${ms}ms cubic-bezier(.2,.7,.3,1)`;
+ for(const el of [nav,list,work])el.style.transition=`transform ${ease},left ${ease}`;
+ requestAnimationFrame(()=>{paintSwipe(s,done?1:0);setTimeout(()=>{
+  if(done){if(s.mode==='editorOut'){flush();app.classList.remove('show-editor')}else if(s.mode==='editorIn')app.classList.add('show-editor');else nav.classList.toggle('open',s.mode==='navIn')}
+  clearSwipeStyles()},ms+20)})}
+document.addEventListener('touchstart',e=>{pageSwipe=null;if(e.touches.length!==1||innerWidth>780)return;const t=e.target;if(t.closest?.('dialog,.dropdown,.formatbar,.outline-panel,.kot-pane,.note-row.open')||scrollsSideways(t))return;const sel=getSelection();if(sel&&!sel.isCollapsed&&$('editor').contains(sel.anchorNode))return;const p=e.touches[0];pageSwipe={x:p.clientX,y:p.clientY,lx:p.clientX,lt:e.timeStamp,v:0,mode:null,p:0,row:!!t.closest?.('.note-row')}},{passive:true});
+document.addEventListener('touchmove',e=>{const s=pageSwipe;if(!s||e.touches.length!==1)return;const pt=e.touches[0],dx=pt.clientX-s.x,dy=pt.clientY-s.y;
+ if(!s.mode){if(Math.abs(dx)<10&&Math.abs(dy)<10)return;if(Math.abs(dy)>Math.abs(dx)*.7){pageSwipe=null;return}
+  const {nav,work}=swipeEls(),phone=innerWidth<611,editing=phone&&app.classList.contains('show-editor'),open=nav.classList.contains('open');
+  s.mode=dx>0?(editing?'editorOut':!open?'navIn':null):(open?'navOut':phone&&!editing&&!s.row&&activeId?'editorIn':null);
+  if(!s.mode){pageSwipe=null;return}
+  s.phone=phone;s.navW=nav.getBoundingClientRect().width;s.x=pt.clientX-(dx>0?1:-1);
+  for(const el of Object.values(swipeEls()))el.style.transition='none';
+  if(s.mode.startsWith('editor'))work.style.boxShadow='-10px 0 28px rgba(0,0,0,.14)';if(s.mode==='editorIn'){work.style.visibility='visible';work.style.pointerEvents='none'}}
+ e.preventDefault();
+ const d=pt.clientX-s.x,span=s.mode.startsWith('editor')?innerWidth:s.navW,dir=(s.mode==='editorOut'||s.mode==='navIn')?1:-1;
+ s.p=Math.max(0,Math.min(1,d*dir/span));
+ const dt=e.timeStamp-s.lt;if(dt>0){s.v=.7*((pt.clientX-s.lx)/dt)*dir+.3*s.v;s.lx=pt.clientX;s.lt=e.timeStamp}
+ paintSwipe(s,s.p)},{passive:false});
+function endPageSwipe(cancel){const s=pageSwipe;pageSwipe=null;if(!s||!s.mode)return;finishSwipe(s,!cancel&&(s.p>.4||(s.v>.35&&s.p>.05))&&!(s.v<-.35))}
+document.addEventListener('touchend',()=>endPageSwipe(false),{passive:true});
+document.addEventListener('touchcancel',()=>endPageSwipe(true),{passive:true});
 // With the list beside it, the phone menu stays open while you pick sections and folders.
 $('nav').addEventListener('click',()=>{const nav=$('nav');if(innerWidth<611&&nav.classList.contains('open'))setTimeout(()=>{if(!app.classList.contains('show-editor'))nav.classList.add('open')})},true);$('mobileBack').addEventListener('click',()=>app.classList.remove('show-editor'));
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('.dropdown,#moreButton,[data-cmd="heading"],[data-cmd="mark"]'))closeMenus();if(innerWidth<780&&!e.target.closest('#nav,#mobileNav'))$('nav').classList.remove('open')});
