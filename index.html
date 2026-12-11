@@ -657,9 +657,13 @@ applyTagColors();
 function smartColor(name){const k=String(name).toLowerCase();if(tagHex(k))return tagClass(k);if(!smartIdx){const count=new Map();for(const n of notes)if(!n.deleted)for(const t of smartNames(n))count.set(t,(count.get(t)||0)+1);smartIdx=new Map();const used=new Set();for(const [t] of [...count].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))){if(tagHex(t))continue;let i=smartHash(t)%SMART_COLORS.length;if(used.size<SMART_COLORS.length)while(used.has(SMART_COLORS[i]))i=(i+1)%SMART_COLORS.length;used.add(SMART_COLORS[i]);smartIdx.set(t,SMART_COLORS[i])}setTimeout(()=>{smartIdx=null},0)}return smartIdx.get(k)||SMART_COLORS[smartHash(k)%SMART_COLORS.length]}
 // Generator index: for each item title, the smart tags written on its items (the note inherits
 // them, as with Tana's supertags) and where it sits: under a parent item, or at the top of a list note.
-function genIndex(){if(genIdx)return genIdx;const idx=new Map();try{for(const L of notes){if(L.deleted||typeof L.md!=='string'||!L.md.includes('[-]')||!isMaster(L))continue;const stack=[];for(const raw of L.md.split('\n')){if(!raw.trim())continue;const ind=indentCols(raw.match(/^[ \t]*/)[0]);while(stack.length&&stack.at(-1).ind>=ind)stack.pop();const g=genSplit(raw),t=g&&genTitle(raw);if(!t)continue;const k=normalizeWikiName(t),kf=normalizeWikiName(t.replace(/[\/\\:]/g,'-').replace(/^\.+/,''));let e=idx.get(k);if(!e){e={tags:[],parents:[],kids:[]};idx.set(k,e);if(kf&&kf!==k&&!idx.has(kf))idx.set(kf,e)}for(const m of (' '+g.tail).matchAll(/\s##([\p{L}\p{N}][\p{L}\p{N}_\/-]*)/gu)){const x=m[1].toLowerCase();if(!e.tags.includes(x))e.tags.push(x)}const par=stack.at(-1),pk=par?'t:'+par.k:'n:'+L.id;if(!e.parents.some(p=>p.key===pk))e.parents.push({key:pk,title:par?par.t:'',list:L.id});
- // and, on its parent item, the items right under it (the note's children)
- const pe=par&&idx.get(par.k);if(pe&&!pe.kids.some(c=>c.k===k))pe.kids.push({k,title:t,list:L.id,raw});stack.push({ind,k,t})}}}catch{return idx}genIdx=idx;setTimeout(()=>{genIdx=null},0);return idx}
+function genIndex(){if(genIdx)return genIdx;const idx=new Map();try{for(const L of notes){if(L.deleted||typeof L.md!=='string'||!L.md.includes('[-]')||!isMaster(L))continue;const stack=[];for(const raw of L.md.split('\n')){if(!raw.trim())continue;const ind=indentCols(raw.match(/^[ \t]*/)[0]);while(stack.length&&stack.at(-1).ind>=ind)stack.pop();const g=genSplit(raw),tl=g?genTitles(raw):[];if(!tl.length)continue;const ps=stack.at(-1)?.items||[],frame={ind,items:[]};
+ for(const t of tl){const k=normalizeWikiName(t),kf=normalizeWikiName(t.replace(/[\/\\:]/g,'-').replace(/^\.+/,''));let e=idx.get(k);if(!e){e={tags:[],parents:[],kids:[]};idx.set(k,e);if(kf&&kf!==k&&!idx.has(kf))idx.set(kf,e)}for(const m of (' '+g.tail).matchAll(/\s##([\p{L}\p{N}][\p{L}\p{N}_\/-]*)/gu)){const x=m[1].toLowerCase();if(!e.tags.includes(x))e.tags.push(x)}
+  if(!ps.length&&!e.parents.some(p=>p.key==='n:'+L.id))e.parents.push({key:'n:'+L.id,title:'',list:L.id});
+  // and, on its parent item(s), the items right under it (the note's children)
+  for(const p of ps){if(!e.parents.some(x=>x.key==='t:'+p.k))e.parents.push({key:'t:'+p.k,title:p.t,list:L.id});const pe=idx.get(p.k);if(pe&&!pe.kids.some(c=>c.k===k))pe.kids.push({k,title:t,list:L.id,raw})}
+  frame.items.push({k,t})}
+ stack.push(frame)}}}catch{return idx}genIdx=idx;setTimeout(()=>{genIdx=null},0);return idx}
 const genEntry=n=>n?genIndex().get(normalizeWikiName(title(n)))||null:null;
 // A note's own text, without its generator items (their tags belong to the notes they generate).
 const ownText=n=>stripQueries(!isMaster(n)?(n?.md||''):n.md.replace(/^[ \t]*\[-\][ \t].*$/gm,'').split('\n').filter(l=>!TAG_DECL.test(l)).join('\n'));
@@ -708,7 +712,7 @@ function genParents(n){const e=n&&!n.deleted?genEntry(n):null;return (e?.parents
 function genKids(n){const e=n&&!n.deleted?genEntry(n):null;return (e?.kids||[]).map(c=>{const note=genFind(c.title);if(note?.id===n.id)return null;const L=notes.find(x=>x.id===c.list);return{label:c.title,id:(note||L)?.id,made:!!note,fill:genGlyphFill(smartNames({md:c.raw}))}}).filter(c=>c?.id)}
 // A master list's summary: its items, how many already have a note, and the supertags they use.
 function masterStats(n){const have=new Set();for(const o of notes)if(!o.deleted&&!o.archived)have.add(normalizeWikiName(title(o)));let items=0,made=0;const tc=new Map();
- for(const raw of stripFM(n.md).split('\n')){const g=genSplit(raw),t=g&&genTitle(raw);if(!t)continue;items++;const k=normalizeWikiName(t),kf=normalizeWikiName(t.replace(/[\/\\:]/g,'-').replace(/^\.+/,''));if(have.has(k)||have.has(kf))made++;
+ for(const raw of stripFM(n.md).split('\n')){const g=genSplit(raw),tl=g?genTitles(raw):[];if(!tl.length)continue;for(const t of tl){items++;const k=normalizeWikiName(t),kf=normalizeWikiName(t.replace(/[\/\\:]/g,'-').replace(/^\.+/,''));if(have.has(k)||have.has(kf))made++}
   for(const m of (' '+g.tail).matchAll(/\s##([\p{L}\p{N}][\p{L}\p{N}_\/-]*)/gu)){const x=m[1].toLowerCase();tc.set(x,(tc.get(x)||0)+1)}}
  return{items,made,tags:[...tc].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))}}
 // A note's own supertags: written in it, or on its item in a master list.
@@ -897,7 +901,7 @@ function renderEditor(a=selectionState.anchor,b=selectionState.focus,focus=false
  else if(!inCode&&i===0&&raw==='---'&&lines.slice(1).some((v,ix)=>ix<20&&v==='---')){inYaml=true;info={type:'yaml',prefix:'',body:raw}}else if(inYaml){info={type:'yaml',prefix:'',body:raw};if(i>0&&raw==='---')inYaml=false}
  else if(!inCode&&tableMeta.has(i)){const t=tableMeta.get(i);info={type:'table',prefix:'',body:raw,tableRole:t.role,columns:t.cols}}
  let line=mk('div','md-line line-'+info.type);line.dataset.start=offset;line.dataset.index=i;line.dataset.raw=raw;let isActive= (a>=offset&&a<=offset+raw.length)||(b>=offset&&b<=offset+raw.length);if(isActive)line.classList.add('md-active');if(info.type==='heading'){line.classList.add('heading-'+info.level)}if(info.type==='table'){line.classList.add('table-line');line.style.setProperty('--table-cols',String(info.columns||2));if(info.tableRole==='head')line.classList.add('table-head');if(info.tableRole==='separator')line.classList.add('table-separator')}if(info.type==='quote'){line.style.setProperty('--quote-depth',String(info.depth||1));if(info.callout)calloutDepth=info.depth||1;else if(calloutDepth&&info.depth===calloutDepth)line.classList.add('quote-callout-cont');else calloutDepth=0}else calloutDepth=0;if(info.type==='math-block')line.classList.add('math-line');if(info.type==='math-fence')line.classList.add('math-fence');if(info.type==='footnote')line.classList.add('footnote-line');if(info.type==='yaml')line.classList.add('yaml-line');if(info.type==='quote'&&info.callout)line.classList.add('quote-callout');if(info.type==='quote')line.classList.add('quote-line');if(info.type==='fence' || info.type==='code'){line.classList.add('code-line');line.spellcheck=false}
- if(['bullet','ordered','task'].includes(info.type)){line.style.setProperty('--nest',Math.min(8,Math.floor(info.indent/2)));line.classList.add('list-line');if(info.gen){line.classList.add('line-gen');let glyph=mk('button','md-gen-glyph');glyph.type='button';glyph.contentEditable='false';glyph.tabIndex=-1;glyph.dataset.genLine=String(i);const linked=!!genFind(genTitle(raw));glyph.classList.toggle('is-linked',linked);glyph.title=linked?'Abrir nota':'Criar e abrir nota';glyph.setAttribute('aria-label',glyph.title);const fill=genGlyphFill(smartNames({md:raw}));if(fill){glyph.classList.add('has-tags');glyph.style.setProperty('--gen-fill',fill)}line.appendChild(glyph)}else if(info.type==='bullet'||info.type==='ordered'){let glyph=mk('span','md-list-glyph');glyph.setAttribute('aria-hidden','true');glyph.dataset.glyph=info.type==='ordered'?info.marker:'•';line.appendChild(glyph)}else{let glyph=mk('button','md-task-glyph');glyph.type='button';glyph.contentEditable='false';glyph.setAttribute('aria-label',info.checked?'Marcar como pendente':'Marcar como concluída');glyph.setAttribute('title',info.checked?'Desmarcar tarefa':'Concluir tarefa');glyph.setAttribute('data-task-line',String(i));glyph.classList.toggle('checked',info.checked);glyph.setAttribute('tabindex','-1');line.appendChild(glyph)}}
+ if(['bullet','ordered','task'].includes(info.type)){line.style.setProperty('--nest',Math.min(8,Math.floor(info.indent/2)));line.classList.add('list-line');if(info.gen){line.classList.add('line-gen');let glyph=mk('button','md-gen-glyph');glyph.type='button';glyph.contentEditable='false';glyph.tabIndex=-1;glyph.dataset.genLine=String(i);const gts=genTitles(raw),linked=!!gts.length&&gts.every(t=>genFind(t));glyph.classList.toggle('is-linked',linked);glyph.title=linked?'Abrir nota':'Criar e abrir nota';glyph.setAttribute('aria-label',glyph.title);const fill=genGlyphFill(smartNames({md:raw}));if(fill){glyph.classList.add('has-tags');glyph.style.setProperty('--gen-fill',fill)}line.appendChild(glyph)}else if(info.type==='bullet'||info.type==='ordered'){let glyph=mk('span','md-list-glyph');glyph.setAttribute('aria-hidden','true');glyph.dataset.glyph=info.type==='ordered'?info.marker:'•';line.appendChild(glyph)}else{let glyph=mk('button','md-task-glyph');glyph.type='button';glyph.contentEditable='false';glyph.setAttribute('aria-label',info.checked?'Marcar como pendente':'Marcar como concluída');glyph.setAttribute('title',info.checked?'Desmarcar tarefa':'Concluir tarefa');glyph.setAttribute('data-task-line',String(i));glyph.classList.toggle('checked',info.checked);glyph.setAttribute('tabindex','-1');line.appendChild(glyph)}}
  if(info.prefix){
   let p=mk('span','md-prefix md-marker');
   if(['bullet','ordered','task'].includes(info.type)){
@@ -1009,7 +1013,7 @@ function doEnter(soft=false){
    const head=line.raw.slice(0,col).replace(/[ \t]+$/,''),rest=line.raw.slice(col).replace(/^[ \t]+/,'');
    // Splitting an item keeps its note with the first part (renamed), as in Tana.
    const r=genCommitLine(head,genPending.has(line.i)?genPending.get(line.i):line.raw,line.i);genPending.delete(line.i);
-   genAnnounce(r.created?[r.created]:[],r.renamed?[r.renamed]:[]);
+   genAnnounce(r.created,r.renamed?[r.renamed]:[]);
    replaceRange(line.start,line.start+line.raw.length,head+'\n'+info.prefix+rest,line.start+head.length+1+info.prefix.length,'enter');
    genPending.delete(line.i);if(!rest.trim())genPending.delete(line.i+1);
    return;
@@ -1506,7 +1510,7 @@ function renderOutline(){const list=$('outlineContent');if(!list||$('outlinePane
   let headings=lineData.filter(l=>l.info.type==='heading');if(!headings.length){list.innerHTML='<p>Esta nota não possui títulos.</p>';return}
   for(const l of headings){let b=mk('button','',l.info.body||'(sem título)');b.style.paddingLeft=(8+Math.max(0,l.info.level-1)*14)+'px';b.dataset.line=String(l.i);list.appendChild(b)}
  }else{
-  let cur=normalizeWikiName(title(findNote()));const related=notes.filter(n=>n.id!==activeId&&!n.deleted&&!n.archived&&([...n.md.matchAll(/!?\[\[([^\]]+)\]\]/g)].some(m=>normalizeWikiName(wikiTarget(m[1]))===cur)||n.md.split('\n').some(l=>normalizeWikiName(genTitle(l))===cur)));
+  let cur=normalizeWikiName(title(findNote()));const related=notes.filter(n=>n.id!==activeId&&!n.deleted&&!n.archived&&([...n.md.matchAll(/!?\[\[([^\]]+)\]\]/g)].some(m=>normalizeWikiName(wikiTarget(m[1]))===cur)||n.md.split('\n').some(l=>genTitles(l).some(t=>normalizeWikiName(t)===cur))));
   if(!related.length){list.innerHTML='<p>Nenhuma nota aponta para esta nota.</p>';return}
   for(const n of related){let b=mk('button','',title(n));b.dataset.note=n.id;list.appendChild(b)}
  }
@@ -1547,15 +1551,24 @@ const GEN_TAIL=/((?:[ \t]+(?:##?[\p{L}\p{N}][\p{L}\p{N}_\/-]*|\p{Extended_Pictog
 function genSplit(raw){const info=blockInfo(raw,false,true);if(!info.gen)return null;let body=' '+info.body,tail='';const m=body.match(GEN_TAIL);if(m){tail=m[1].trim();body=body.slice(0,m.index)}return{prefix:info.prefix,body:body.trim(),tail}}
 function genName(body){return body.replace(/!?\[\[([^\]\n]+)\]\]/g,(m,c)=>{const p=c.split('|');return p.length>1?p.at(-1):wikiTarget(c)}).replace(/\s+/g,' ').trim()}
 // The note title an item stands for: the same text title() reads from `# <item>`.
-function genTitle(raw){const g=genSplit(raw);if(!g)return '';const name=genName(g.body);return plain(name)?title({md:'# '+name}):''}
+function genTitle(raw){return genTitles(raw)[0]||''}
+// "A & B" (with spaces around the &): one item line for two notes, with the same tags and place in the list.
+function genParts(body){const out=[],re=/\s+&\s+/g;let at=0,m;while((m=re.exec(body))){out.push([at,m.index]);at=m.index+m[0].length}out.push([at,body.length]);return out}
+function genNameTitle(s){const name=genName(s);return plain(name)?title({md:'# '+name}):''}
+function genTitles(raw){const g=genSplit(raw);return g?genParts(g.body).map(([a,b])=>genNameTitle(g.body.slice(a,b))).filter(Boolean):[]}
 function genFind(t){const k=normalizeWikiName(t),kf=normalizeWikiName(String(t||'').replace(/[\/\\:]/g,'-').replace(/^\.+/,''));return k?notes.find(n=>!n.deleted&&!n.archived&&(normalizeWikiName(title(n))===k||!!n.src&&normalizeWikiName(title(n))===kf))||null:null}
 // Path of a generated file: the list's subfolder plus the item's title, made safe as a file name.
 // A generator item's text: the title (before the trailing tags) is underlined in the diamond's colors once it is a note.
 function genBodyDOM(content,info,raw,base,sl){const m=(' '+info.body).match(GEN_TAIL),cut=m?Math.max(0,m.index-1):info.body.length;
- if(cut>0){const gt=mk('span','gen-title'),tg=smartNames({md:raw});gt.spellcheck=false;if(tg.length){gt.style.setProperty('--gen-ink',`var(--stg-${smartColor(tg[0])})`);gt.style.setProperty('--gen-line',genGlyphFill(tg).replace('linear-gradient(45deg','linear-gradient(90deg'))}gt.classList.toggle('is-linked',!!genFind(genTitle(raw)));inlineToDOM(gt,info.body.slice(0,cut),base,sl);content.appendChild(gt)}
+ if(cut>0){const tg=smartNames({md:raw}),head=info.body.slice(0,cut),parts=genParts(head);let at=0;
+  for(const [a,b] of parts){if(a>at)inlineToDOM(content,head.slice(at,a),base+at,sl);const gt=mk('span','gen-title'),t=genNameTitle(head.slice(a,b));gt.spellcheck=false;if(parts.length>1)gt.dataset.gt=t;if(tg.length){gt.style.setProperty('--gen-ink',`var(--stg-${smartColor(tg[0])})`);gt.style.setProperty('--gen-line',genGlyphFill(tg).replace('linear-gradient(45deg','linear-gradient(90deg'))}gt.classList.toggle('is-linked',!!(t&&genFind(t)));inlineToDOM(gt,head.slice(a,b),base+a,sl);content.appendChild(gt);at=b}}
  if(cut<info.body.length)inlineToDOM(content,info.body.slice(cut),base+cut,sl)}
 function genFilePath(listPath,t){const name=String(t||'').replace(/[\/\\:]/g,'-').replace(/^\.+/,'').trim();if(!name)return '';return (listPath.includes('/')?listPath.slice(0,listPath.lastIndexOf('/')+1):'')+name+'.md'}
-function genCommitLine(raw,before,at=-1){
+// Returns the notes it created (an "A & B" item makes each missing one) and the one it renamed.
+function genCommitLine(raw,before,at=-1){const g=genSplit(raw),parts=g?genParts(g.body):[];
+ if(parts.length>1){const out={created:[],renamed:null};for(const [a,b] of parts){const piece=g.body.slice(a,b),t=genNameTitle(piece);if(!t||genFind(t))continue;const n=genMake(g,genName(piece),t);if(n)out.created.push(n)}return out}
+ const r=genCommitOne(raw,before,at);return{created:r.created?[r.created]:[],renamed:r.renamed}}
+function genCommitOne(raw,before,at){
  const out={created:null,renamed:null},g=genSplit(raw),t=genTitle(raw);if(!g||!t||genFind(t))return out;
  const name=genName(g.body),ot=before?genTitle(before):'',prev=ot?genFind(ot):null;
  // Editing the text of an item whose note this list generated renames that note,
@@ -1572,13 +1585,16 @@ function genCommitLine(raw,before,at=-1){
  }
  // A list inside a Mac folder generates files in the same folder (and subfolder), named after the item.
  // Smart tags stay on the item (the note inherits them); plain #tags are copied into the note.
+ out.created=genMake(g,name,t);return out;
+}
+function genMake(g,name,t){
  const keep=g.tail.split(/\s+/).filter(x=>x&&!x.startsWith('##')).join(' ');
  const host=notes.find(x=>x.id===activeId),note={id:uid(),md:'# '+name+(keep?'\n\n'+keep:''),createdAt:now(),updatedAt:now(),archived:false,deleted:false,pinned:false,generatedFrom:activeId};
- if(host?.src){const path=genFilePath(host.src.path,t);if(!path||notes.some(o=>!o.deleted&&o.src?.folder===host.src.folder&&o.src.path.toLowerCase()===path.toLowerCase()))return out;note.src={folder:host.src.folder,name:host.src.name,path};note.md=keep}
- notes.unshift(note);if(genFind(t)!==note){notes.shift();return out}
- out.created=note;return out;
+ if(host?.src){const path=genFilePath(host.src.path,t);if(!path||notes.some(o=>!o.deleted&&o.src?.folder===host.src.folder&&o.src.path.toLowerCase()===path.toLowerCase()))return null;note.src={folder:host.src.folder,name:host.src.name,path};note.md=keep}
+ notes.unshift(note);if(genFind(t)!==note){notes.shift();return null}
+ return note;
 }
-function refreshGenState(){for(const l of lineData){if(!l.info.gen)continue;const gl=l.el.querySelector(':scope>.md-gen-glyph');if(!gl)continue;const on=!!genFind(genTitle(l.raw));gl.classList.toggle('is-linked',on);l.el.querySelector('.gen-title')?.classList.toggle('is-linked',on);gl.title=on?'Abrir nota':'Criar e abrir nota';gl.setAttribute('aria-label',gl.title)}}
+function refreshGenState(){for(const l of lineData){if(!l.info.gen)continue;const gl=l.el.querySelector(':scope>.md-gen-glyph');if(!gl)continue;const gts=genTitles(l.raw),on=!!gts.length&&gts.every(t=>genFind(t));gl.classList.toggle('is-linked',on);l.el.querySelectorAll('.gen-title').forEach(gt=>gt.classList.toggle('is-linked',!!genFind(gt.dataset.gt||gts[0]||'')));gl.title=on?'Abrir nota':'Criar e abrir nota';gl.setAttribute('aria-label',gl.title)}}
 function genAnnounce(made,renamed){if(!made.length&&!renamed.length)return;persist();renderNav();renderList();toast(made.length>1?made.length+' notas criadas':made.length?'Nota criada: '+title(made[0]):'Nota renomeada: '+title(renamed[0]))}
 function commitGen(indices,render=true){
  const n=findNote();if(!n||n.deleted){genPending.clear();return}
@@ -1586,14 +1602,14 @@ function commitGen(indices,render=true){
  for(const i of [...new Set(indices)].sort((x,y)=>x-y)){
   const before=genPending.get(i);genPending.delete(i);
   const l=lineData[i];if(!l||!l.info.gen)continue;
-  const r=genCommitLine(l.raw,before,i);if(r.created)made.push(r.created);if(r.renamed)renamed.push(r.renamed);
+  const r=genCommitLine(l.raw,before,i);made.push(...r.created);if(r.renamed)renamed.push(r.renamed);
  }
  genAnnounce(made,renamed);if(render&&(made.length||renamed.length)){refreshGenState();renderOutline()}
 }
 function genMarkEdited(first,last,oldRaw){for(let i=first;i<=last;i++){if(!lineData[i]?.info.gen||genPending.has(i))continue;genPending.set(i,i===first&&first===last?oldRaw:null)}}
 function genShift(line,removed,added){if(!genPending.size||removed===added)return;const next=[...genPending].filter(([k])=>k<=line||k>line+removed).map(([k,v])=>[k>line?k+added-removed:k,v]);genPending.clear();for(const [k,v] of next)genPending.set(k,v)}
 function genLeave(){if(!genPending.size||pointerDown||composing||compositionFinishing||rendering||!activeId)return;const s=selectionOffsets(),la=getLineAt(s.anchor).i,lf=getLineAt(s.focus).i,leave=[...genPending.keys()].filter(i=>i!==la&&i!==lf);if(leave.length)commitGen(leave)}
-function openGenItem(i){commitGen([i]);const l=lineData[i];if(!l?.info.gen)return;const t=genTitle(l.raw),note=t&&genFind(t);if(!note){toast('Escreva o título do item para gerar a nota');return}if(note.id!==activeId)goToNote(note)}
+function openGenItem(i,want){commitGen([i]);const l=lineData[i];if(!l?.info.gen)return;const t=want||genTitle(l.raw),note=t&&genFind(t);if(!note){toast('Escreva o título do item para gerar a nota');return}if(note.id!==activeId)goToNote(note)}
 function footnoteJump(id,fromRef){let match=fromRef?doc.match(new RegExp('^\\[\\^'+id.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\]:','m')):doc.match(new RegExp('\\[\\^'+id.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\](?!:)'));
  if(!match){toast('Referência [^'+id+'] não encontrada');return}const at=fromRef?match.index:match.index,idx=getLineAt(at).i;jumpToLine(idx)}
 function wikiCompletion(){if(!activeId||document.activeElement!==ed||composing){$('wikiSuggest').classList.add('hide');wikiCandidate=null;return}const selection=selectionOffsets(),pos=selection.focus;if(selection.anchor!==pos){$('wikiSuggest').classList.add('hide');wikiCandidate=null;return}
@@ -1655,11 +1671,11 @@ function queryTags(n){const ts=new Set();for(const t of noteSmartTags(n)){ts.add
  for(const m of ownText(n).matchAll(/(?:^|\s)#(?!#)([\p{L}\p{N}][\p{L}\p{N}_\/-]*)/gu))ts.add('#'+m[1].toLowerCase());return ts}
 function queryMatch(q,ts,text){const has=t=>ts.has(t);return (!q.anyOf||q.anyOf.some(has))&&q.all.every(has)&&q.any.every(g=>g.some(has))&&!q.none.some(has)&&q.words.every(w=>text.includes(w))}
 function runQuery(q,selfId){if(!q.all.length&&!q.any.length&&!q.none.length&&!q.words.length&&!q.anyOf&&!q.here)return [];const out=[],seen=new Set();
- let here=null;if(q.here){here=new Set();const md=selfId===activeId?doc:(notes.find(x=>x.id===selfId)?.md||'');for(const raw of stripFM(md).split('\n')){const t=genSplit(raw)&&genTitle(raw);if(t)here.add(normalizeWikiName(t));for(const m of raw.matchAll(/\[\[([^\]\n]+)\]\]/g)){const w=wikiTarget(m[1].split('|')[0]);if(w)here.add(normalizeWikiName(w))}}}
+ let here=null;if(q.here){here=new Set();const md=selfId===activeId?doc:(notes.find(x=>x.id===selfId)?.md||'');for(const raw of stripFM(md).split('\n')){for(const t of genTitles(raw))here.add(normalizeWikiName(t));for(const m of raw.matchAll(/\[\[([^\]\n]+)\]\]/g)){const w=wikiTarget(m[1].split('|')[0]);if(w)here.add(normalizeWikiName(w))}}}
  const inHere=t=>!here||here.has(normalizeWikiName(t));
  for(const n of notes){if(n.deleted||n.archived||isMaster(n)||n.id===selfId)continue;const t=title(n);
   if(!inHere(t))continue;const ts=queryTags(n);if(queryMatch(q,ts,foldText(t+'\n'+ownText(n)))){out.push({title:t,id:n.id,tags:noteSmartTags(n),ts});seen.add(normalizeWikiName(t))}}
- for(const L of notes){if(L.deleted||L.archived||!isMaster(L))continue;for(const raw of stripFM(L.md).split('\n')){const t=genSplit(raw)&&genTitle(raw);if(!t)continue;const k=normalizeWikiName(t);if(seen.has(k)||!inHere(t))continue;seen.add(k);if(genFind(t))continue;
+ for(const L of notes){if(L.deleted||L.archived||!isMaster(L))continue;for(const raw of stripFM(L.md).split('\n'))for(const t of genTitles(raw)){const k=normalizeWikiName(t);if(seen.has(k)||!inHere(t))continue;seen.add(k);if(genFind(t))continue;
   const own=genIndex().get(k)?.tags||[],ts=new Set(own);for(const x of own)for(const a of tagAncestors(x))ts.add(a);
   if(queryMatch(q,ts,foldText(t)))out.push({title:t,list:L.id,tags:own,ts,pending:true})}}
  return out.sort((a,b)=>a.title.localeCompare(b.title,'pt-BR'))}
@@ -1838,7 +1854,7 @@ ed.addEventListener('click',e=>{
  let smart=e.target.closest('.smart-tag');if(smart&&!e.altKey&&(e.metaKey||e.ctrlKey||readMode||!smartDownEditing)){e.preventDefault();showTag(smart.textContent.replace(/^#+/,''));return}
  // A generator item that is a note opens it on a click, as a link, except on the line being edited
  // (there ⌘/Ctrl+click opens it); Alt+click always places the caret.
- let gtitle=e.target.closest('.gen-title.is-linked');if(gtitle&&!e.altKey&&(e.metaKey||e.ctrlKey||readMode||!smartDownEditing)){e.preventDefault();openGenItem(+gtitle.closest('.md-line').dataset.index);return}
+ let gtitle=e.target.closest('.gen-title.is-linked');if(gtitle&&!e.altKey&&(e.metaKey||e.ctrlKey||readMode||!smartDownEditing)){e.preventDefault();openGenItem(+gtitle.closest('.md-line').dataset.index,gtitle.dataset.gt);return}
  // Inside a generator list the text is for editing (as in Tana); the diamond
  // or ⌘/Ctrl+click on the text opens the item's note.
  let genLine=e.target.closest('.line-gen');if(genLine&&(e.metaKey||e.ctrlKey)&&!e.altKey){e.preventDefault();openGenItem(+genLine.dataset.index);return}
@@ -1877,7 +1893,7 @@ function openNoteMenu(card,x,y){const id=card.dataset.id,n=notes.find(o=>o.id===
 // their own preview; a click opens the note (⌘/Alt follow the tabs plugin's modes).
 const HOVER_SEL='.kind-wiki[data-wiki],.kind-embed[data-wiki],.gen-title.is-linked';
 var hov={pops:[],showT:0,hideT:0};
-function hoverNote(el){if(el.matches('.gen-title')){const raw=el.closest('.md-line')?.dataset.raw;return raw!=null?genFind(genTitle(raw)):null}return resolveWiki(el.dataset.wiki)}
+function hoverNote(el){if(el.matches('.gen-title')){if(el.dataset.gt)return genFind(el.dataset.gt);const raw=el.closest('.md-line')?.dataset.raw;return raw!=null?genFind(genTitle(raw)):null}return resolveWiki(el.dataset.wiki)}
 function hoverClose(from=0){clearTimeout(hov.hideT);for(const p of hov.pops.splice(from))p.el.remove()}
 // A read-only rendering of a note, with the editor's own blocks and inline pieces.
 function previewDOM(md,max=90){const box=mk('div','editor hover-body');let inCode=false,blank=false,count=0;const lines=md.split('\n'),gens=isMasterMd(md);let i=0;
@@ -1886,7 +1902,7 @@ function previewDOM(md,max=90){const box=mk('div','editor hover-body');let inCod
   if(!raw.trim()&&!inCode){if(blank)continue;blank=true}else blank=false;count++;
   const line=mk('div','md-line line-'+info.type);line.dataset.raw=raw;if(info.type==='heading')line.classList.add('heading-'+info.level);
   if(['bullet','ordered','task'].includes(info.type)){line.style.setProperty('--nest',Math.min(8,Math.floor(info.indent/2)));line.classList.add('list-line');let g;
-   if(info.gen){line.classList.add('line-gen');g=mk('span','md-gen-glyph');const f=genGlyphFill(smartNames({md:raw}));if(f){g.classList.add('has-tags');g.style.setProperty('--gen-fill',f)}if(genFind(genTitle(raw)))g.classList.add('is-linked')}
+   if(info.gen){line.classList.add('line-gen');g=mk('span','md-gen-glyph');const f=genGlyphFill(smartNames({md:raw}));if(f){g.classList.add('has-tags');g.style.setProperty('--gen-fill',f)}{const gts=genTitles(raw);if(gts.length&&gts.every(t=>genFind(t)))g.classList.add('is-linked')}}
    else if(info.type==='task'){g=mk('span','md-task-glyph');g.classList.toggle('checked',!!info.checked)}else{g=mk('span','md-list-glyph');g.dataset.glyph=info.type==='ordered'?info.marker:'•'}line.appendChild(g)}
   if(info.type==='quote'){line.classList.add('quote-line');line.style.setProperty('--quote-depth',String(info.depth||1))}
   if(inCode||info.type==='code'){line.classList.add('code-line');line.spellcheck=false}
@@ -1945,7 +1961,7 @@ function showLinkMenu(raw,gen,x,y,id=null){closeMenus();linkMenuRaw=raw;linkMenu
  const made=id?true:gen?!!genFind(raw):!!resolveWiki(raw),it=(op,icon,label)=>`<button data-link-op="${op}"><span class="ico" data-icon="${icon}"></span>${label}</button>`;
  const m=$('linkMenu');m.innerHTML=it('open','book-open',made?'Abrir nota':'Criar nota')+it('copy','link','Copiar link');icons();m.classList.add('show');const r=m.getBoundingClientRect();m.style.left=Math.max(8,Math.min(innerWidth-r.width-8,x))+'px';m.style.top=Math.max(8,Math.min(innerHeight-r.height-8,y))+'px'}
 document.addEventListener('contextmenu',e=>{const el=e.target.closest?.('.kind-wiki[data-wiki],.kind-embed[data-wiki],.gen-title.is-linked');if(!el)return;
- const gen=el.matches('.gen-title'),raw=gen?genTitle(el.closest('.md-line')?.dataset.raw||''):el.dataset.wiki;if(!raw)return;e.preventDefault();showLinkMenu(raw,gen,e.clientX,e.clientY)});
+ const gen=el.matches('.gen-title'),raw=gen?el.dataset.gt||genTitle(el.closest('.md-line')?.dataset.raw||''):el.dataset.wiki;if(!raw)return;e.preventDefault();showLinkMenu(raw,gen,e.clientX,e.clientY)});
 function copyText(text,done){const legacy=()=>{const t=document.createElement('textarea');t.value=text;document.body.appendChild(t);t.select();const ok=document.execCommand('copy');t.remove();toast(ok?done:'Não foi possível copiar')};if(navigator.clipboard?.writeText)navigator.clipboard.writeText(text).then(()=>toast(done)).catch(legacy);else legacy()}
 $('linkMenu').addEventListener('click',e=>{const b=e.target.closest('[data-link-op]');if(!b||linkMenuRaw==null)return;const raw=linkMenuRaw,gen=linkMenuGen,id=linkMenuId;closeMenus();
  if(b.dataset.linkOp==='copy'){copyText('[['+raw+']]','Link copiado: [['+raw+']]');return}
