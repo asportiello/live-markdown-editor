@@ -193,6 +193,7 @@ body.dark{--stg-purple:#a98bff;--stg-blue:#79a8ff;--stg-green:#5fd08a;--stg-oran
 
 @media(max-width:610px){.app:not(.show-editor)~.formatbar{display:none!important}}
 @media(max-width:610px){.app:not(.show-editor) .work{visibility:hidden;transform:none;pointer-events:none}.app.show-editor .work{visibility:visible;transform:none}}
+@media(max-width:610px){.nav{width:min(235px,62vw)}.nav.open{box-shadow:none;border-right:1px solid var(--line)}.list-pane{transition:left .2s}.nav.open~.list-pane{left:min(235px,62vw);width:auto}.list-head .shortcut{display:none}.nav.open~.list-pane .list-title{font-size:17px;line-height:1.15;overflow-wrap:anywhere}.nav.open~.list-pane .list-head{padding-left:12px;padding-right:12px}.nav.open~.list-pane .list-meta{display:none}}
 
 /* Scroll containers must shrink inside the fixed viewport grid. */
 .app{grid-template-rows:minmax(0,1fr)}
@@ -1720,7 +1721,7 @@ $('noteList').addEventListener('click',e=>{let d=e.target.closest('[data-del]');
 // Swipe left on a note (touch) to reveal its delete button, as in Mail.
 let openRow=null,swipe=null,swipeClickGuard=false;const SWIPE_W=88;
 function closeSwipe(){openRow?.classList.remove('open');openRow=null}
-$('noteList').addEventListener('touchstart',e=>{const row=e.target.closest('.note-row');if(e.touches.length!==1||!row?.querySelector('.note-del')){swipe=null;return}if(openRow&&openRow!==row)closeSwipe();const t=e.touches[0];swipe={row,x:t.clientX,y:t.clientY,dir:null,base:row.classList.contains('open')?-SWIPE_W:0,off:0}},{passive:true});
+$('noteList').addEventListener('touchstart',e=>{const row=e.target.closest('.note-row');if(e.touches.length!==1||!row?.querySelector('.note-del')||$('nav').classList.contains('open')){swipe=null;return}if(openRow&&openRow!==row)closeSwipe();const t=e.touches[0];swipe={row,x:t.clientX,y:t.clientY,dir:null,base:row.classList.contains('open')?-SWIPE_W:0,off:0}},{passive:true});
 $('noteList').addEventListener('touchmove',e=>{if(!swipe)return;const t=e.touches[0],dx=t.clientX-swipe.x,dy=t.clientY-swipe.y;if(!swipe.dir){if(Math.abs(dx)<8&&Math.abs(dy)<8)return;swipe.dir=Math.abs(dx)>Math.abs(dy)?'h':'v';if(swipe.dir==='h')swipe.row.classList.add('swiping')}if(swipe.dir!=='h')return;e.preventDefault();swipe.off=Math.min(0,Math.max(-SWIPE_W*1.5,swipe.base+dx));swipe.row.querySelector('.note-card').style.transform=`translateX(${swipe.off}px)`},{passive:false});
 function endSwipe(){if(!swipe)return;const s=swipe;swipe=null;if(s.dir!=='h')return;s.row.querySelector('.note-card').style.transform='';s.row.classList.remove('swiping');if(s.off<-SWIPE_W/2){s.row.classList.add('open');openRow=s.row}else if(openRow===s.row)closeSwipe();swipeClickGuard=true;setTimeout(()=>{swipeClickGuard=false},350)}
 $('noteList').addEventListener('touchend',endSwipe);$('noteList').addEventListener('touchcancel',endSwipe);
@@ -1981,7 +1982,18 @@ $('markMenu').addEventListener('pointerdown',e=>e.preventDefault());$('markMenu'
 $('formatbar').addEventListener('pointerdown',e=>{if(e.target.closest('button')){menuSelection=selectionOffsets();e.preventDefault()}});$('formatbar').addEventListener('click',e=>{let b=e.target.closest('[data-cmd]');if(b)toolbar(b.dataset.cmd)});
 $('importFile').addEventListener('change',async e=>{let id;for(let f of e.target.files){let md=(await f.text()).replace(/\r\n?/g,'\n');if(!md.trim())continue;id=uid();notes.unshift({id,md,createdAt:now(),updatedAt:now(),pinned:false,deleted:false,archived:false})}e.target.value='';if(id){section='all';persist();renderNav();choose(id);toast('Markdown importado')}});
 $('imageFile').addEventListener('change',e=>{let f=e.target.files?.[0];e.target.value='';if(!f)return;toast('Imagens locais não são incorporadas ao Markdown. Use um URL público.');let url=prompt('URL público da imagem:','https://');if(url&&/^https?:\/\//.test(url)){let name=f.name.replace(/[\]\[]/g,'');replaceSelection('!['+name+']('+url+')','format')}});
-$('mobileNav').addEventListener('click',()=>$('nav').classList.toggle('open'));$('mobileBack').addEventListener('click',()=>app.classList.remove('show-editor'));
+$('mobileNav').addEventListener('click',()=>$('nav').classList.toggle('open'));
+// Phone swipes: right goes editor → list → menu (the list narrows beside it), left goes back.
+let pageSwipe=null;
+function scrollsSideways(el){for(;el&&el!==document.body;el=el.parentElement){if(el.scrollWidth>el.clientWidth+2&&/auto|scroll/.test(getComputedStyle(el).overflowX))return true}return false}
+document.addEventListener('touchstart',e=>{pageSwipe=null;if(e.touches.length!==1||innerWidth>780)return;const t=e.target;if(t.closest?.('dialog,.dropdown,.formatbar,.outline-panel,.kot-pane,.note-row.open')||scrollsSideways(t))return;const p=e.touches[0];pageSwipe={x:p.clientX,y:p.clientY,t:Date.now(),row:!!t.closest?.('.note-row')}},{passive:true});
+document.addEventListener('touchend',e=>{const s=pageSwipe;pageSwipe=null;if(!s||e.changedTouches.length!==1)return;const p=e.changedTouches[0],dx=p.clientX-s.x,dy=p.clientY-s.y;if(Date.now()-s.t>700||Math.abs(dx)<60||Math.abs(dy)>Math.abs(dx)*.5)return;const sel=getSelection();if(sel&&!sel.isCollapsed&&$('editor').contains(sel.anchorNode))return;const nav=$('nav'),phone=innerWidth<611,editing=phone&&app.classList.contains('show-editor');
+  if(dx>0){if(editing){flush();app.classList.remove('show-editor')}else nav.classList.add('open')}
+  else if(nav.classList.contains('open'))nav.classList.remove('open');
+  else if(phone&&!editing&&!s.row&&activeId)app.classList.add('show-editor')},{passive:true});
+document.addEventListener('touchcancel',()=>{pageSwipe=null},{passive:true});
+// With the list beside it, the phone menu stays open while you pick sections and folders.
+$('nav').addEventListener('click',()=>{const nav=$('nav');if(innerWidth<611&&nav.classList.contains('open'))setTimeout(()=>{if(!app.classList.contains('show-editor'))nav.classList.add('open')})},true);$('mobileBack').addEventListener('click',()=>app.classList.remove('show-editor'));
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('.dropdown,#moreButton,[data-cmd="heading"],[data-cmd="mark"]'))closeMenus();if(innerWidth<780&&!e.target.closest('#nav,#mobileNav'))$('nav').classList.remove('open')});
 document.addEventListener('keydown',e=>{let mod=e.metaKey||e.ctrlKey;if(mod&&e.key.toLowerCase()==='n'){e.preventDefault();newNote()}if(mod&&e.shiftKey&&e.key.toLowerCase()==='f'){e.preventDefault();$('search').focus();$('search').select()}else if(mod&&e.key.toLowerCase()==='f'){e.preventDefault();openNoteFind(false)}if(mod&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='e'){e.preventDefault();if(findNote())setReadMode(!readMode)}if(mod&&e.key.toLowerCase()==='h'){e.preventDefault();openNoteFind(true)}if(mod&&e.key.toLowerCase()==='s'){e.preventDefault();exportMd()}if(e.key==='Escape'){if(!$('findPanel').classList.contains('hide'))closeNoteFind();closeMenus();$('search').blur();$('nav').classList.remove('open')}if(mod&&e.shiftKey&&e.key.toLowerCase()==='m'){e.preventDefault();toolbar('mark')}});
 window.addEventListener('beforeunload',()=>{if(genPending.size)commitGen([...genPending.keys()],false);flush()});
