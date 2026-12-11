@@ -1080,8 +1080,11 @@ function visualRowsForLine(line){
  // inside hidden inline delimiters have zero-height ranges and are ignored.
  for(let pos=first;pos<=end;pos++){
    let r=caretRectAt(pos);if(!r)continue;
-   let row=rows.find(q=>Math.abs(q.y-r.y)<3);
-   if(!row){row={y:r.y,height:r.height,positions:[]};rows.push(row)}
+   // One visual row = carets that overlap vertically. Their tops differ within a row when the font
+   // size changes (a heading beside its marker, a link, a tag chip): grouping by top split one row
+   // in two, and ↓ then landed on the same line's start.
+   const c=r.y+r.height/2;let row=rows.find(q=>(c>=q.y&&c<=q.y+q.height)||(q.y+q.height/2>=r.y&&q.y+q.height/2<=r.y+r.height));
+   if(!row){row={y:r.y,height:r.height,positions:[]};rows.push(row)}else{const top=Math.min(row.y,r.y);row.height=Math.max(row.y+row.height,r.y+r.height)-top;row.y=top}
    row.positions.push({pos,x:r.x});
  }
  if(!rows.length){
@@ -1116,7 +1119,7 @@ function goVertical(dir,extend){
  if(verticalGoalX===null)verticalGoalX=current.x;
  const tv=tableVertical(pos,dir,verticalGoalX,current);
  if(tv!=null){setSelection(extend?s.anchor:tv,tv,true);paintReveal({anchor:extend?s.anchor:tv,focus:tv});keepNavigationCaretVisible(tv);return}
- let rowIndex=rows.reduce((best,row,i)=>Math.abs(row.y-current.y)<Math.abs(rows[best].y-current.y)?i:best,0);
+ const mid=q=>q.y+q.height/2,cm=current.y+(current.height||0)/2;let rowIndex=rows.reduce((best,row,i)=>Math.abs(mid(row)-cm)<Math.abs(mid(rows[best])-cm)?i:best,0);
  let target=rows[rowIndex+dir];
  if(!target){
    for(let i=line.i+dir;i>=0&&i<lineData.length;i+=dir){
@@ -1158,7 +1161,7 @@ function goLineBoundary(toEnd,extend,wholeDocument=false){
  if(wholeDocument)target=toEnd?doc.length:0;
  else{
    const rows=visualRowsForLine(line),rect=caretRectAt(Math.max(visualStart(line),sel.focus));
-   const row=rect?rows.reduce((best,r)=>Math.abs(r.y-rect.y)<Math.abs(best.y-rect.y)?r:best,rows[0]):rows[0];
+   const mid=q=>q.y+q.height/2,row=rect?rows.reduce((best,r)=>Math.abs(mid(r)-mid(rect))<Math.abs(mid(best)-mid(rect))?r:best,rows[0]):rows[0];
    target=toEnd?row.positions[row.positions.length-1].pos:row.positions[0].pos;
  }
  const a=extend?sel.anchor:target;
