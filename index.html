@@ -1540,7 +1540,8 @@ function rewriteWikiLinks(md,old,value){let fence=false;return md.split('\n').ma
 // item and its note are tied by that title. Only lines the user actually
 // edited are committed (on Enter, on leaving the line, on switching notes).
 const genPending=new Map(); // line index -> raw line before the first edit (for renames)
-const GEN_TAIL=/((?:[ \t]+##?[\p{L}\p{N}][\p{L}\p{N}_\/-]*)+)[ \t]*$/u;
+// Trailing emojis are markers (💡 a suggestion…), part of the tail with the tags, never of the title.
+const GEN_TAIL=/((?:[ \t]+(?:##?[\p{L}\p{N}][\p{L}\p{N}_\/-]*|\p{Extended_Pictographic}[\p{Extended_Pictographic}\u{FE0F}\u{200D}\p{Emoji_Modifier}]*))+)[ \t]*$/u;
 function genSplit(raw){const info=blockInfo(raw,false,true);if(!info.gen)return null;let body=' '+info.body,tail='';const m=body.match(GEN_TAIL);if(m){tail=m[1].trim();body=body.slice(0,m.index)}return{prefix:info.prefix,body:body.trim(),tail}}
 function genName(body){return body.replace(/!?\[\[([^\]\n]+)\]\]/g,(m,c)=>{const p=c.split('|');return p.length>1?p.at(-1):wikiTarget(c)}).replace(/\s+/g,' ').trim()}
 // The note title an item stands for: the same text title() reads from `# <item>`.
