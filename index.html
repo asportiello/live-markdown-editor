@@ -992,6 +992,13 @@ function orderedFollowups(from,n){const out=[],ind=lineData[from].info.indent;le
 // the next item of the old level takes 4.). A level's first item otherwise keeps its number.
 // ⌘⌥↑/↓: a list item trades places with the item of its level above/below, sub-items and all (the
 // numbers follow); any other line, or the selected lines, moves past the line above/below.
+// ⌥⌫ deletes the word before the caret (⌥⌦ the one after; a [[link]] counts as one word); ⌘⌫ the line before it, up to the list
+// or heading marker (⌘⌦ to the line's end). With a selection, or at the edge, they act as ⌫/⌦.
+function deleteChunk(dir,unit){const s=selectionOffsets();if(s.anchor!==s.focus){dir<0?doBackspace():doDelete();return}
+ const pos=s.focus,l=getLineAt(pos),ls=Math.max(l.start,visualStart(l)),le=l.start+l.raw.length,w=c=>/[\p{L}\p{N}_]/u.test(c),sp=c=>/\s/.test(c);let to;
+ if(dir<0){if(pos<=ls){doBackspace();return}if(unit==='line')to=ls;else{let p=pos;while(p>ls&&sp(doc[p-1]))p--;const link=doc.slice(ls,p).match(/!?\[\[[^\[\]\n]*\]\]$/);if(link)p-=link[0].length;else if(p>ls&&w(doc[p-1]))while(p>ls&&w(doc[p-1]))p--;else while(p>ls&&!w(doc[p-1])&&!sp(doc[p-1]))p--;to=p}}
+ else{if(pos>=le){doDelete();return}if(unit==='line')to=le;else{let p=pos;while(p<le&&sp(doc[p]))p++;const link=doc.slice(p,le).match(/^!?\[\[[^\[\]\n]*\]\]/);if(link)p+=link[0].length;else if(p<le&&w(doc[p]))while(p<le&&w(doc[p]))p++;else while(p<le&&!w(doc[p])&&!sp(doc[p]))p++;to=p}}
+ const a=Math.min(pos,to),b=Math.max(pos,to);if(a===b)return;replaceRange(a,b,'',a,'delete')}
 function moveBlockLines(lines,a,b,dir){const d=i=>listDepth(lines[i]),end=i=>{const k=d(i);let j=i;if(k===null)return i;while(j+1<lines.length&&d(j+1)!==null&&d(j+1)>k)j++;return j};
  b=end(b);const k=d(a);let x,y;
  if(k!==null){if(dir<0){let i=a-1;while(i>=0&&d(i)!==null&&d(i)>k)i--;if(i<0||d(i)!==k)return null;x=i;y=a-1}else{const j=b+1;if(j>=lines.length||d(j)!==k)return null;x=j;y=end(j)}}
@@ -1582,7 +1589,7 @@ ed.addEventListener('keydown',e=>{if(!['ArrowUp','ArrowDown','Shift','Control','
    if(e.key==='ArrowUp'||e.key==='ArrowDown')goVertical(dir,e.shiftKey);
    else {verticalGoalX=null;goHorizontal(dir,e.shiftKey)}
    return;
- }if(e.key==='Enter'&&!e.isComposing){e.preventDefault();if(activeTable()&&!e.shiftKey)tableChange('addrow');else doEnter(e.shiftKey);return}if(e.key==='Backspace'&&!e.isComposing){e.preventDefault();doBackspace();return}if(e.key==='Delete'&&!e.isComposing){e.preventDefault();doDelete();return}});
+ }if(e.key==='Enter'&&!e.isComposing){e.preventDefault();if(activeTable()&&!e.shiftKey)tableChange('addrow');else doEnter(e.shiftKey);return}if((e.key==='Backspace'||e.key==='Delete')&&!e.isComposing&&!e.ctrlKey&&(e.altKey||e.metaKey)){e.preventDefault();deleteChunk(e.key==='Backspace'?-1:1,e.metaKey?'line':'word');return}if(e.key==='Backspace'&&!e.isComposing){e.preventDefault();doBackspace();return}if(e.key==='Delete'&&!e.isComposing){e.preventDefault();doDelete();return}});
 // During IME/dead-key input the browser must own the editable DOM. Reading and
 // replacing the document before the final composition input loses accents and
 // can move the caret to the next line or to the end of the entire note.
