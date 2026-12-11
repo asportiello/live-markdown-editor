@@ -1898,7 +1898,7 @@ function hoverPlace(pop){const r=pop._anchor,M=12,w=pop.offsetWidth,h=pop.offset
 // With the Kingdom of Tales plugin on, a note that is a game asset shows it in 3D in its preview.
 function kotHoverBox(n){if(!kot?.on||innerWidth<WS_MIN||kotTouch())return null;const t=title(n).trim(),known=kot.known.get(t);if(!t||known===null)return null;
  const box=mk('div','hover-kot'+(known?' ready':'')),f=document.createElement('iframe');f.setAttribute('sandbox','allow-scripts allow-same-origin');f.setAttribute('allow','local-network-access; local-network; loopback-network');f.setAttribute('referrerpolicy','no-referrer');f.title='Asset 3D de '+t;
- f.src=known?kot.base+'/'+known+(known.includes('?')?'&':'?')+'ui=0':kot.base+'/nota.html?name='+encodeURIComponent(t);box.appendChild(f);return box}
+ f.src=known?kot.base+'/'+known+(known.includes('?')?'&':'?')+'ui=0':kot.base+'/nota.html?name='+encodeURIComponent(t)+'&v='+kot.v;box.appendChild(f);return box}
 document.addEventListener('mouseover',e=>{if(!matchMedia('(hover:hover) and (pointer:fine)').matches)return;
  // Only in reading mode: while editing, the pointer over a link should not open anything.
  if(!readMode){clearTimeout(hov.showT);if(hov.pops.length)hoverClose(0);return}const t=e.target;
@@ -2050,7 +2050,9 @@ $('queryToggle').addEventListener('change',e=>{querySetting=e.target.checked;try
 // Plugin "Kingdom of Tales: asset 3D": a pane at the right shows the game asset named like the open note.
 // The page comes from the project's local server: nota.html?name=… finds the asset, tells this window
 // ({type:'kot-asset', name, found, id}) and opens the 3D showcase on it. Only a name goes in the address.
-var kot={on:false,base:'http://localhost:8766',name:null,answered:false,closed:null,warned:false,timer:0,known:new Map()};
+// v= changes at each load of this app: the project's server sends no cache headers, so without it the
+// browser could keep showing an old nota.html after the project changes it.
+var kot={on:false,base:'http://localhost:8766',name:null,answered:false,closed:null,warned:false,timer:0,known:new Map(),v:Date.now().toString(36)};
 function kotOrigin(u){try{const x=new URL(String(u).trim());return /^https?:$/.test(x.protocol)&&!x.username&&!x.password?x.origin:''}catch{return ''}}
 try{kot.on=localStorage.getItem(key+'-kot')==='on';const u=kotOrigin(localStorage.getItem(key+'-koturl')||'');if(u)kot.base=u;const w=+localStorage.getItem(key+'-kotw');if(w>=260)document.documentElement.style.setProperty('--kot',w+'px')}catch{}
 function kotShow(on){$('kotPane').classList.toggle('hide',!on);app.classList.toggle('kot-open',on)}
@@ -2059,7 +2061,7 @@ function kotRefresh(){try{if(!kot)return;const n=findNote(),t=kot.on&&innerWidth
  if(!t){if(kot.name!==null){kot.name=null;clearTimeout(kot.timer);kotShow(false)}return}
  if(t===kot.name)return;
  kot.name=t;kot.answered=false;kot.closed=null;clearTimeout(kot.timer);kotShow(false);kotMsg('');
- const url=kot.base+'/nota.html?name='+encodeURIComponent(t);$('kotOpen').href=url;$('kotName').textContent=t;
+ const url=kot.base+'/nota.html?name='+encodeURIComponent(t)+'&v='+kot.v;$('kotOpen').href=url;$('kotName').textContent=t;
  // A short wait, so typing a title does not reload the pane at every key.
  kot.timer=setTimeout(()=>{if(kot.name!==t)return;$('kotFrame').src=url;kot.timer=setTimeout(()=>{if(kot.name!==t||kot.answered||kot.warned)return;kot.warned=true;kotMsg(`O servidor do Kingdom of Tales não respondeu em <b>${escapeHtml(kot.base)}</b>.<br>Na pasta do projeto, rode:<br><code>python3 -m http.server 8766 --bind 127.0.0.1</code>`);kotShow(true)},8000)},350)}catch(e){console.error('kot',e)}}
 // What the server said about each name (its page, or null: no asset), so previews of known names load directly.
