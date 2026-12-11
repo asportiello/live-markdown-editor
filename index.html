@@ -1596,7 +1596,13 @@ ed.addEventListener('compositionend',()=>{
 ed.addEventListener('paste',e=>{e.preventDefault();let t=e.clipboardData?.getData('text/plain')||'';if(t)replaceSelection(t.replace(/\r\n?/g,'\n'),'paste')});
 ed.addEventListener('copy',e=>{let s=selectionOffsets(),a=Math.min(s.anchor,s.focus),b=Math.max(s.anchor,s.focus);if(a!==b){e.preventDefault();e.clipboardData.setData('text/plain',doc.slice(a,b))}});
 ed.addEventListener('cut',e=>{let s=selectionOffsets(),a=Math.min(s.anchor,s.focus),b=Math.max(s.anchor,s.focus);if(a!==b){e.preventDefault();e.clipboardData.setData('text/plain',doc.slice(a,b));replaceRange(a,b,'',a,'cut')}});
-ed.addEventListener('mousedown',e=>{verticalGoalX=null;pointerDown=true;const l=e.target.closest?.('.md-line');smartDownEditing=!!l&&l.classList.contains('md-active')&&document.activeElement===ed});var smartDownEditing=false;document.addEventListener('mouseup',()=>{pointerDown=false;if(document.activeElement===ed)requestAnimationFrame(()=>{updateReveal();wikiCompletion()})});
+ed.addEventListener('mousedown',e=>{verticalGoalX=null;pointerDown=true;const l=e.target.closest?.('.md-line');smartDownEditing=!!l&&l.classList.contains('md-active')&&document.activeElement===ed});var smartDownEditing=false;document.addEventListener('mouseup',()=>{const fromEd=pointerDown;pointerDown=false;if(document.activeElement===ed)requestAnimationFrame(()=>{if(fromEd&&!readMode)clickPastEnd();updateReveal();wikiCompletion()})});
+// A click that the browser puts at the end of a line's visible text, before closing markers that
+// were hidden ([[Campo|]] on a line that is just a link), goes past them to the line's end: one ↓ or
+// Enter away from the next line.
+function clickPastEnd(){const s=selectionOffsets();if(s.anchor!==s.focus)return;const pos=s.focus,l=getLineAt(pos),end=l.start+l.raw.length;if(pos>=end||!l.el)return;
+ const toks=[...l.el.querySelectorAll('.md-token')];let p=pos,closed=false;for(let guard=0;p<end&&guard<400;guard++){const t=toks.find(t=>+t.dataset.bodyEnd===p&&+t.dataset.to>p);if(t){p=+t.dataset.to;closed=true;continue}if(/[ \t]/.test(doc[p])){p++;continue}break}
+ if(p===end&&closed)setSelection(end,end,true)}
 ed.addEventListener('keyup',e=>{if(!['Shift','Control','Meta','Alt'].includes(e.key))requestAnimationFrame(updateReveal)});
 ed.addEventListener('click',e=>{
  // A click on a cell's padding spaces puts the caret at its text (an empty cell: between its spaces).
