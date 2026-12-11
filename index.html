@@ -923,7 +923,8 @@ function updateReveal(){
  if(rendering||composing||compositionFinishing||!activeId||document.activeElement!==ed)return;
  genLeave();
  const sel=selectionOffsets();
- if(sel.anchor===selectionState.anchor&&sel.focus===selectionState.focus){wikiCompletion();return;}
+ // Same offsets, but the caret may sit in markup that is hidden: reveal again so it shows.
+ if(sel.anchor===selectionState.anchor&&sel.focus===selectionState.focus){const d=getSelection();if(d?.rangeCount&&(caretHidden(d.focusNode)||caretHidden(d.anchorNode)))paintReveal(sel);wikiCompletion();return;}
  const t=titleLine();if(t){const p=t.start+t.info.prefix.length,fix=x=>x>=t.start&&x<p?p:x,a=fix(sel.anchor),f=fix(sel.focus);if(a!==sel.anchor||f!==sel.focus){setSelection(a,f,true);paintReveal({anchor:a,focus:f});wikiCompletion();return}}
  lastKind='';paintReveal(sel);wikiCompletion();
 }
@@ -1602,7 +1603,7 @@ ed.addEventListener('mousedown',e=>{verticalGoalX=null;pointerDown=true;const l=
 // Enter away from the next line.
 function clickPastEnd(){const s=selectionOffsets();if(s.anchor!==s.focus)return;const pos=s.focus,l=getLineAt(pos),end=l.start+l.raw.length;if(pos>=end||!l.el)return;
  const toks=[...l.el.querySelectorAll('.md-token')];let p=pos,closed=false;for(let guard=0;p<end&&guard<400;guard++){const t=toks.find(t=>+t.dataset.bodyEnd===p&&+t.dataset.to>p);if(t){p=+t.dataset.to;closed=true;continue}if(/[ \t]/.test(doc[p])){p++;continue}break}
- if(p===end&&closed)setSelection(end,end,true)}
+ if(p===end&&closed){setSelection(end,end,true);paintReveal({anchor:end,focus:end})}}
 ed.addEventListener('keyup',e=>{if(!['Shift','Control','Meta','Alt'].includes(e.key))requestAnimationFrame(updateReveal)});
 ed.addEventListener('click',e=>{
  // A click on a cell's padding spaces puts the caret at its text (an empty cell: between its spaces).
