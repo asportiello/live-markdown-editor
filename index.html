@@ -262,7 +262,9 @@ body.dark{--stg-purple:#a98bff;--stg-blue:#79a8ff;--stg-green:#5fd08a;--stg-oran
 .suggest-chip:before{content:"#";opacity:.6;font-weight:780;margin-right:2px}
 .suggest-count{margin-left:auto;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
 .suggest-new{font-size:11.5px;color:var(--muted);white-space:nowrap}
-@media(max-width:610px){.outline-panel{top:10px;bottom:60px}}
+@media(max-width:610px){.outline-panel{top:60px;bottom:10px}}
+/* Phones: the footer bar (back, formatting, actions) sits at the top of the editor. */
+@media(max-width:610px){.app .editor-footer{order:-1;border-top:0;border-bottom:1px solid var(--line)}.app .paper{padding-top:26px}}
 /* Local find/replace is independent of the library search. */
 .work{position:relative}
 .note-find{position:absolute;z-index:12;right:20px;top:72px;width:min(455px,calc(100% - 35px));padding:9px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
