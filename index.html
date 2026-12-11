@@ -129,6 +129,8 @@ body.dark{--stg-purple:#a98bff;--stg-blue:#79a8ff;--stg-green:#5fd08a;--stg-oran
 .editor .gen-title.is-linked{cursor:pointer;background:var(--gen-line,linear-gradient(var(--gen-ink,var(--accent)),var(--gen-ink,var(--accent)))) left bottom/100% 1.5px no-repeat;padding-bottom:1px;-webkit-box-decoration-break:clone;box-decoration-break:clone;transition:background-size .12s}
 .editor .gen-title.is-linked:hover{background-size:100% 2.5px}
 .editor .md-line.md-active .gen-title.is-linked{cursor:text}
+/* Kingdom of Tales plugin: a name whose asset exists in the project's code. */
+.editor .gen-title.kot-has,.editor .kind-wiki.kot-has>.md-token-body{background-color:color-mix(in srgb,var(--accent) 15%,transparent);border-radius:4px;box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 15%,transparent)}
 /* Reveal list syntax in the existing gutter, never in the text flow.
    The body of the item must retain exactly the same x position on focus. */
 /* Keep the complete Markdown prefix in DOM textContent (source of truth).
@@ -941,7 +943,7 @@ function renderEditor(a=selectionState.anchor,b=selectionState.focus,focus=false
    if(ed.children[i]!==node)ed.insertBefore(node,ed.children[i]||null);
  });
  while(ed.children.length>desired.length)ed.lastElementChild.remove();
- setSelection(a,b,focus);paintReveal({anchor:a,focus:b});applyFolds();refreshGenState();markLineRoles();refreshRichPreviews();if(!$('outlinePanel').classList.contains('hide'))renderOutline();rendering=false;}
+ setSelection(a,b,focus);paintReveal({anchor:a,focus:b});applyFolds();refreshGenState();markLineRoles();refreshRichPreviews();kotMark();if(!$('outlinePanel').classList.contains('hide'))renderOutline();rendering=false;}
 // Selection-only updates never replace editable DOM nodes. This preserves
 // native selection direction, IME composition, and mouse selections.
 function paintReveal(sel){const real=sel;if(readMode)sel={anchor:-2,focus:-2};
@@ -2104,7 +2106,21 @@ addEventListener('message',e=>{const d=e.data;if(!kot.on||d?.type!=='kot-asset'|
  clearTimeout(kot.timer);kot.answered=true;kot.warned=false;
  if(d.error){kotMsg('Não foi possível carregar os assets do jogo:<br>'+escapeHtml(d.error));kotShow(kot.closed!==kot.name);return}
  kotMsg('');if(d.found&&kotHref(d.href))$('kotOpen').href=kot.base+'/'+d.href;kotShow(!!d.found&&kot.closed!==kot.name)});
-function setKot(on){kot.on=on;try{localStorage.setItem(key+'-kot',on?'on':'off')}catch{}kot.name=null;clearTimeout(kot.timer);if(!on){kotShow(false);$('kotFrame').src='about:blank'}else kotRefresh();toast(on?'Kingdom of Tales ligado':'Kingdom of Tales desligado')}
+// Names whose asset exists in the project get a light highlight in the editor (list items and [[links]]).
+// A hidden nota.html?check=1 says which names have one; its answers go to kot.known, which the previews use too.
+kot.ck={frame:null,ready:false,want:new Set,asked:new Set};
+function kotName(el){if(el.matches('.gen-title'))return (el.dataset.gt||genTitle(el.closest('.md-line')?.dataset.raw||'')).trim();const n=resolveWiki(el.dataset.wiki);return (n?title(n):wikiTarget(el.dataset.wiki)||'').trim()}
+function kotMark(){try{if(!kot)return;const els=ed.querySelectorAll('.gen-title,.kind-wiki[data-wiki]');
+ if(!kot.on||innerWidth<WS_MIN||kotTouch()){els.forEach(el=>el.classList.remove('kot-has'));return}
+ for(const el of els){const t=kotName(el);if(!t)continue;if(kot.known.has(t))el.classList.toggle('kot-has',!!kot.known.get(t));else if(!kot.ck.asked.has(t))kot.ck.want.add(t)}
+ if(kot.ck.want.size)kotAsk()}catch(e){console.error('kot',e)}}
+function kotAsk(){const c=kot.ck;if(!c.frame){c.frame=document.createElement('iframe');c.frame.hidden=true;c.frame.tabIndex=-1;c.frame.setAttribute('aria-hidden','true');c.frame.src=kot.base+'/nota.html?check=1&v='+kot.v;document.body.appendChild(c.frame);return}
+ if(!c.ready||!c.want.size)return;const names=[...c.want];c.want.clear();for(const n of names)c.asked.add(n);c.frame.contentWindow.postMessage({type:'kot-check',names},kot.base)}
+function kotReset(){const c=kot.ck;c.frame?.remove();c.frame=null;c.ready=false;c.want.clear();c.asked.clear()}
+addEventListener('message',e=>{const c=kot.ck,d=e.data;if(!c.frame||e.source!==c.frame.contentWindow||e.origin!==kot.base)return;
+ if(d?.type==='kot-check-ready'){c.ready=true;kotAsk();return}
+ if(d?.type==='kot-checked'&&d.results&&typeof d.results==='object'){for(const [n,h] of Object.entries(d.results))kot.known.set(n,typeof h==='string'&&kotHref(h)?h:null);kotMark()}});
+function setKot(on){kot.on=on;try{localStorage.setItem(key+'-kot',on?'on':'off')}catch{}kot.name=null;clearTimeout(kot.timer);if(!on){kotShow(false);$('kotFrame').src='about:blank';kotReset()}else kotRefresh();kotMark();toast(on?'Kingdom of Tales ligado':'Kingdom of Tales desligado')}
 // Only on the computer that has the project: hidden on phones and tablets; the dialog checks that the
 // project's server answers on this machine, and the plugin can only be turned on where it does.
 function kotTouch(){return matchMedia('(pointer:coarse)').matches&&!matchMedia('(any-pointer:fine)').matches}
@@ -2113,14 +2129,14 @@ function kotProbe(){const rows=document.querySelectorAll('.kot-row'),hide=kotTou
  note.textContent='Procurando o servidor do projeto nesta máquina…';t.disabled=!kot.on;const base=kot.base,ac=new AbortController(),tm=setTimeout(()=>ac.abort(),2500);
  fetch(base+'/nota.html',{mode:'no-cors',cache:'no-store',signal:ac.signal}).then(()=>true,()=>false).then(ok=>{clearTimeout(tm);if(base!==kot.base)return;t.disabled=!ok&&!kot.on;note.textContent=ok?'Servidor encontrado nesta máquina.':'Servidor do projeto não encontrado nesta máquina ('+base+').'})}
 $('kotToggle').addEventListener('change',e=>setKot(e.target.checked));
-$('kotUrl').addEventListener('change',e=>{const u=kotOrigin(e.target.value);if(!u){toast('Endereço inválido');e.target.value=kot.base;return}kot.base=u;kot.known.clear();e.target.value=u;try{localStorage.setItem(key+'-koturl',u)}catch{}kot.name=null;kot.warned=false;kotRefresh();kotProbe()});
+$('kotUrl').addEventListener('change',e=>{const u=kotOrigin(e.target.value);if(!u){toast('Endereço inválido');e.target.value=kot.base;return}kot.base=u;kot.known.clear();kotReset();e.target.value=u;try{localStorage.setItem(key+'-koturl',u)}catch{}kot.name=null;kot.warned=false;kotRefresh();kotProbe()});
 $('kotClose').addEventListener('click',()=>{kot.closed=kot.name;kotShow(false)});
 $('kotResize').addEventListener('pointerdown',e=>{e.preventDefault();const el=e.currentTarget;el.setPointerCapture(e.pointerId);document.body.classList.add('kot-dragging');let w=0;
  const move=ev=>{w=Math.round(Math.max(260,Math.min(innerWidth-620,innerWidth-ev.clientX)));document.documentElement.style.setProperty('--kot',w+'px')};
  const up=()=>{el.removeEventListener('pointermove',move);document.body.classList.remove('kot-dragging');if(w)try{localStorage.setItem(key+'-kotw',String(w))}catch{}};
  el.addEventListener('pointermove',move);el.addEventListener('pointerup',up,{once:true});el.addEventListener('pointercancel',up,{once:true})});
-addEventListener('resize',()=>kotRefresh());
-kotRefresh();
+addEventListener('resize',()=>{kotRefresh();kotMark()});
+kotRefresh();kotMark();
 $('pluginsClose').addEventListener('click',()=>$('pluginsDialog').close());
 $('pluginsDialog').addEventListener('click',e=>{if(e.target===e.currentTarget)e.currentTarget.close()});
 // The click's modifiers decide where the note it opens goes; cleared once the click is handled.
