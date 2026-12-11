@@ -173,6 +173,7 @@ export function createEngine({
   const inflight = new Map(); // id -> hash being committed
   let ready = false, connected = false, stopped = false;
   let timer = null, timerAt = 0, failures = 0, error = null;
+  let unsubscribe = null, relisten = null, listenFailures = 0;
 
   const save = () => store.save({ base: { ...base }, rev: { ...rev } });
   const purgedIds = () => new Set(bridge.getPurged ? bridge.getPurged() : []);
@@ -234,16 +235,25 @@ export function createEngine({
     if (meta.fromCache !== undefined) {
       justConnected = !connected && !meta.fromCache;
       connected = !meta.fromCache;
-      if (connected) { ready = true; error = null; }
+      if (connected) { ready = true; error = null; listenFailures = 0; }
     }
     report();
     if (connected) schedule(justConnected ? 0 : delay);
   }
 
+  // A listener that fails is over (Firestore does not restart it). Without one, a commit that meets
+  // a server version this device has not seen waits forever for it: listen again, waiting longer
+  // after each failure in a row.
   function onError(err) {
     error = err;
+    connected = false;
     report();
+    if (stopped || relisten !== null) return;
+    try { if (unsubscribe) unsubscribe(); } catch {}
+    unsubscribe = null;
+    relisten = setTimer(() => { relisten = null; if (!stopped) listen(); }, Math.min(60000, 2000 * 2 ** Math.min(listenFailures++, 5)));
   }
+  function listen() { unsubscribe = transport.subscribe(onDocs, onError); }
 
   // Never postpones an earlier pending run, so continuous typing still pushes
   // about once per `delay` instead of waiting for a pause.
@@ -305,7 +315,7 @@ export function createEngine({
     });
   }
 
-  const unsubscribe = transport.subscribe(onDocs, onError);
+  listen();
   report();
 
   return {
@@ -314,6 +324,7 @@ export function createEngine({
     stop() {
       stopped = true;
       if (timer !== null) clearTimer(timer);
+      if (relisten !== null) clearTimer(relisten);
       if (unsubscribe) unsubscribe();
     },
     get pending() { return dirtyCount(); },

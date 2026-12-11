@@ -68,7 +68,7 @@ export function makeDevice(world, name, notes, opts = {}) {
   };
   let saved = null;
   dev.store = { load: () => saved, save: b => { saved = b; } };
-  let listener = null;
+  let listener = null, errorHandler = null;
 
   const defaultBridge = {
     getNotes: () => dev.notes,
@@ -89,8 +89,8 @@ export function makeDevice(world, name, notes, opts = {}) {
   const bridge = opts.bridge ? opts.bridge(dev, defaultBridge) : defaultBridge;
   const accepts = opts.accepts || (() => true);
   const transport = {
-    subscribe(onDocs) {
-      listener = onDocs;
+    subscribe(onDocs, onError) {
+      listener = onDocs; errorHandler = onError;
       queueMicrotask(() => dev.deliver([...world.server.keys()]));
       return () => { listener = null; };
     },
@@ -123,6 +123,8 @@ export function makeDevice(world, name, notes, opts = {}) {
     if (dev.lagEchoes) { dev.held.push(docs); return; } // contents frozen at send time
     listener(docs, { fromCache: false });
   };
+  // The server ends this device's listener with an error (Firestore's listeners do not recover).
+  dev.breakListener = err => { const h = errorHandler; listener = null; errorHandler = null; h && h(err); };
   dev.releaseOne = () => { const docs = dev.held.shift(); if (docs) listener(docs, { fromCache: false }); };
   dev.goOffline = () => { dev.online = false; listener && listener([], { fromCache: true }); };
   dev.goOnline = () => {

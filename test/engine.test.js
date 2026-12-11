@@ -222,3 +222,19 @@ test('resolve table', () => {
   assert.equal(c.copy.id, 'copy');
   assert.equal(c.copy.generatedFrom, undefined);
 });
+
+test('a listener ended by an error is restarted, and edits blocked behind it go up', async () => {
+  const w = makeWorld();
+  const a = makeDevice(w, 'A', seeds()), b = makeDevice(w, 'B', seeds());
+  a.start(); b.start(); await w.settle();
+  a.edit('welcome', '# Bem-vindo\n\nA antes');
+  await w.settle();
+  a.breakListener(Object.assign(new Error('Received RST_STREAM'), { code: 'internal' }));
+  b.edit('welcome', '# Bem-vindo\n\nB depois');   // a version A has not seen
+  await w.settle();
+  a.edit('tasks', '# Tarefas\n- de A');           // must still reach B
+  await w.settle();
+  assert.equal(b.notes.find(n => n.id === 'tasks').md, '# Tarefas\n- de A');
+  assert.equal(a.notes.find(n => n.id === 'welcome').md, '# Bem-vindo\n\nB depois');
+  assertConverged(w);
+});
