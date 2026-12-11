@@ -991,6 +991,20 @@ function orderedFollowups(from,n){const out=[],ind=lineData[from].info.indent;le
 // Numbered items count by level after Tab/⇧Tab: an item moved to start a sub-list becomes 1., the
 // ones after it count on, and the level it left closes the gap (4. Campo indented → 1. Campo, and
 // the next item of the old level takes 4.). A level's first item otherwise keeps its number.
+// ⌘⌥↑/↓: a list item trades places with the item of its level above/below, sub-items and all (the
+// numbers follow); any other line, or the selected lines, moves past the line above/below.
+function moveBlockLines(lines,a,b,dir){const d=i=>listDepth(lines[i]),end=i=>{const k=d(i);let j=i;if(k===null)return i;while(j+1<lines.length&&d(j+1)!==null&&d(j+1)>k)j++;return j};
+ b=end(b);const k=d(a);let x,y;
+ if(k!==null){if(dir<0){let i=a-1;while(i>=0&&d(i)!==null&&d(i)>k)i--;if(i<0||d(i)!==k)return null;x=i;y=a-1}else{const j=b+1;if(j>=lines.length||d(j)!==k)return null;x=j;y=end(j)}}
+ else{if(dir<0){if(a===0)return null;x=y=a-1}else{if(b+1>=lines.length)return null;x=y=b+1}}
+ const mine=lines.slice(a,b+1),other=lines.slice(x,y+1),lo=Math.min(a,x),hi=Math.max(b,y),out=lines.slice();out.splice(lo,hi-lo+1,...(dir<0?[...mine,...other]:[...other,...mine]));
+ // The item now first keeps the number the first one had; the rest count on.
+ const num=/^([ \t]*)(\d+)([.)])/,was=lines[lo].match(num),now=out[lo].match(num);if(k!==null&&was&&now)out[lo]=now[1]+was[2]+now[3]+out[lo].slice(now[0].length);
+ renumberOrdered(out,lo,()=>false);return{out,lo,hi,at:dir<0?lo:a+other.length}}
+function moveBlock(dir){const s=selectionOffsets(),lo0=Math.min(s.anchor,s.focus),hi0=Math.max(s.anchor,s.focus);let a=getLineAt(lo0).i,b=getLineAt(hi0).i;if(b>a&&hi0===lineData[b].start)b--;
+ const lines=doc.split('\n'),r=moveBlockLines(lines,a,b,dir);if(!r)return;
+ const start=lineData[r.lo].start,end=lineData[r.hi].start+lineData[r.hi].raw.length,text=r.out.slice(r.lo,r.hi+1).join('\n'),newStart=start+r.out.slice(r.lo,r.at).reduce((n,l)=>n+l.length+1,0);
+ replaceRange(start,end,text,Math.min(newStart+(s.focus-lineData[a].start),start+text.length),'move')}
 function renumberOrdered(lines,from,moved){let a=from,b=from;while(a>0&&listDepth(lines[a-1])!==null)a--;while(b+1<lines.length&&listDepth(lines[b+1])!==null)b++;
  const count=new Map();for(let i=a;i<=b;i++){const d=listDepth(lines[i]);if(d===null)continue;for(const k of [...count.keys()])if(k>d)count.delete(k);
   const m=lines[i].match(/^([ \t]*)(\d+)([.)])((?:[ \t].*)?)$/);if(!m){count.delete(d);continue}
@@ -1553,7 +1567,7 @@ ed.addEventListener('keydown',e=>{if(!['ArrowUp','ArrowDown','Shift','Control','
   if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();acceptWikiCompletion();return}
   if(e.key==='Escape'){e.preventDefault();wikiCandidate=null;$('wikiSuggest').classList.add('hide');return}
  }
- if(mod&&!e.altKey&&e.key.toLowerCase()==='b'){e.preventDefault();wrapSelection('bold');return}if(mod&&!e.altKey&&e.key.toLowerCase()==='i'){e.preventDefault();wrapSelection('italic');return}if(mod&&e.key.toLowerCase()==='z'){e.preventDefault();doUndo(e.shiftKey);return}if(mod&&e.key.toLowerCase()==='y'){e.preventDefault();doUndo(true);return}if(mod&&e.key==='Enter'&&currentLine()?.info?.gen){e.preventDefault();openGenItem(currentLine().i);return}if(mod&&e.key==='Enter'){let target=wikiAtCaret();if(target){e.preventDefault();openWiki(target);return}}if(e.key==='Tab'){e.preventDefault();if(!tableNav(e.shiftKey))indentLine(!e.shiftKey);return}if(e.altKey&&e.shiftKey&&e.key==='ArrowDown'&&activeTable()){e.preventDefault();tableChange('addrow');return}if((e.key==='Home'||e.key==='End')&&!e.altKey&&!e.isComposing){e.preventDefault();verticalGoalX=null;goLineBoundary(e.key==='End',e.shiftKey,mod);return}if(!mod&&!e.altKey&&!e.isComposing&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)){
+ if(mod&&!e.altKey&&e.key.toLowerCase()==='b'){e.preventDefault();wrapSelection('bold');return}if(mod&&!e.altKey&&e.key.toLowerCase()==='i'){e.preventDefault();wrapSelection('italic');return}if(mod&&e.key.toLowerCase()==='z'){e.preventDefault();doUndo(e.shiftKey);return}if(mod&&e.key.toLowerCase()==='y'){e.preventDefault();doUndo(true);return}if(mod&&e.key==='Enter'&&currentLine()?.info?.gen){e.preventDefault();openGenItem(currentLine().i);return}if(mod&&e.key==='Enter'){let target=wikiAtCaret();if(target){e.preventDefault();openWiki(target);return}}if(e.key==='Tab'){e.preventDefault();if(!tableNav(e.shiftKey))indentLine(!e.shiftKey);return}if(e.altKey&&e.shiftKey&&e.key==='ArrowDown'&&activeTable()){e.preventDefault();tableChange('addrow');return}if(mod&&e.altKey&&!e.shiftKey&&(e.key==='ArrowUp'||e.key==='ArrowDown')&&!e.isComposing){e.preventDefault();moveBlock(e.key==='ArrowUp'?-1:1);return}if((e.key==='Home'||e.key==='End')&&!e.altKey&&!e.isComposing){e.preventDefault();verticalGoalX=null;goLineBoundary(e.key==='End',e.shiftKey,mod);return}if(!mod&&!e.altKey&&!e.isComposing&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)){
    const dir=e.key==='ArrowUp'||e.key==='ArrowLeft'?-1:1;
    e.preventDefault();
    if(e.key==='ArrowUp'||e.key==='ArrowDown')goVertical(dir,e.shiftKey);
