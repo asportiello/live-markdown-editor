@@ -501,9 +501,6 @@ body .editor .md-line.list-line>.md-task-glyph.checked,body .sync-dialog button.
 .editor-footer .formatbar.hide~.work-actions{margin-left:auto}
 @media(max-width:900px){.editor-footer .footer-counts{display:none}}
 @media(max-width:610px){.editor-footer .save-state{display:none}.editor-footer .formatbar button{min-width:28px}}
-/* Caret just before a closed token (|[[…): its opening marker becomes a zero-width box, so the browser
-   draws the caret beside it, where a hidden marker would swallow it, and nothing moves. */
-.editor .md-line .md-token.md-edge:not(.md-open)>.md-marker:first-child{display:inline-block;width:0;overflow:hidden;color:transparent;vertical-align:bottom}
 </style>
 </head>
 <body><div class="top-gradient" aria-hidden="true"></div>
@@ -756,7 +753,7 @@ function selectionOffsets(){const s=window.getSelection();if(!s||!s.rangeCount||
 // The caret must never vanish while editing: a spot inside hidden markup (a closed link's
 // brackets, a table pipe) moves to the edge of that markup, the same text offset, where the
 // browser draws it on the visible text beside.
-function caretHidden(node){const el=node?.nodeType===3?node.parentElement:node;return !!el&&el!==ed&&ed.contains(el)&&(!el.getClientRects().length||!!el.closest('.md-cell-pad,.md-token.md-edge:not(.md-open)>.md-marker'))}
+function caretHidden(node){const el=node?.nodeType===3?node.parentElement:node;return !!el&&el!==ed&&ed.contains(el)&&(!el.getClientRects().length||!!el.closest('.md-cell-pad'))}
 // Table rows: the caret only stands in a cell's text, never in a hidden pipe, an edge cell or the
 // |---| row. A spot outside goes to the nearest cell; with a direction (arrows), to the next cell
 // that way, then to the next or previous line.
@@ -835,7 +832,7 @@ function isTableBody(raw){let t=tableParts(raw);return !!(t&&t.count>=2)}
 function renderTableCells(parent,raw,base,sel){let parts=tableParts(raw);if(!parts){parent.textContent=raw;return}let pos=0;for(let i=0;i<parts.segments.length;i++){let part=parts.segments[i],at=pos;pos+=part.length;if(i%2)parent.appendChild(mk('span','md-table-pipe',part));else{let c=mk('span','md-table-cell'),lead=part.match(/^[ \t]*/)[0];if(lead===part&&part)lead=part.slice(0,1);let trail=part.slice(lead.length).match(/[ \t]*$/)[0],core=part.slice(lead.length,part.length-trail.length);c.dataset.from=base+at;c.dataset.to=base+pos;c.dataset.coreStart=base+at+lead.length;c.dataset.coreEnd=base+at+lead.length+core.length;if(lead)c.appendChild(mk('span',core?'md-cell-pad':'md-cell-space',lead));inlineToDOM(c,core,base+at+lead.length,sel);if(trail)c.appendChild(mk('span','md-cell-pad',trail));if(!part)c.appendChild(document.createElement('br'));if((i===0&&raw.startsWith('|'))||(i===parts.segments.length-1&&raw.endsWith('|')))c.classList.add('md-table-empty');parent.appendChild(c)}}}
 function inlineToDOM(parent,source,base,sel,depth=0){let buf='',bufBase=0;
  function emit(){if(buf){parent.appendChild(document.createTextNode(buf));buf=''}}
- function token(kind,open,body,close,offset,recursive=true){emit();let wrap=mk('span','md-token kind-'+kind);wrap.dataset.from=offset;wrap.dataset.bodyStart=offset+open.length;wrap.dataset.bodyEnd=offset+open.length+body.length;wrap.dataset.to=offset+open.length+body.length+close.length;let revealing= (sel.anchor>offset&&sel.anchor<=offset+open.length+body.length+close.length)||(sel.focus>offset&&sel.focus<=offset+open.length+body.length+close.length)||(sel.anchor!==sel.focus&&Math.min(sel.anchor,sel.focus)<offset+open.length+body.length+close.length&&Math.max(sel.anchor,sel.focus)>offset);if(revealing)wrap.classList.add('md-open');else if(sel.anchor===offset&&sel.focus===offset)wrap.classList.add('md-edge');wrap.appendChild(marker(open));let mid=mk('span','md-token-body');if(recursive&&depth<6)inlineToDOM(mid,body,offset+open.length,sel,depth+1);else mid.textContent=body;wrap.appendChild(mid);wrap.appendChild(marker(close));parent.appendChild(wrap)}
+ function token(kind,open,body,close,offset,recursive=true){emit();let wrap=mk('span','md-token kind-'+kind);wrap.dataset.from=offset;wrap.dataset.bodyStart=offset+open.length;wrap.dataset.bodyEnd=offset+open.length+body.length;wrap.dataset.to=offset+open.length+body.length+close.length;let revealing= (sel.anchor>=offset&&sel.anchor<=offset+open.length+body.length+close.length)||(sel.focus>=offset&&sel.focus<=offset+open.length+body.length+close.length)||(sel.anchor!==sel.focus&&Math.min(sel.anchor,sel.focus)<offset+open.length+body.length+close.length&&Math.max(sel.anchor,sel.focus)>offset);if(revealing)wrap.classList.add('md-open');wrap.appendChild(marker(open));let mid=mk('span','md-token-body');if(recursive&&depth<6)inlineToDOM(mid,body,offset+open.length,sel,depth+1);else mid.textContent=body;wrap.appendChild(mid);wrap.appendChild(marker(close));parent.appendChild(wrap)}
  for(let i=0;i<source.length;){let rem=source.slice(i),abs=base+i;if(source[i]==='\\'&&i+1<source.length){buf+=source.slice(i,i+2);i+=2;continue}
  let callout=rem.match(/^\[!([A-Za-z]+)\]/);if(callout){emit();parent.appendChild(mk('span','callout-badge',callout[0]));i+=callout[0].length;continue}
  let comment=rem.match(/^%%([\s\S]*?)%%/);if(comment){token('comment','%%',comment[1],'%%',abs,false);i+=comment[0].length;continue}
@@ -913,12 +910,11 @@ function paintReveal(sel){const real=sel;if(readMode)sel={anchor:-2,focus:-2};
  }
  for(const el of ed.querySelectorAll('.md-token')){
    const from=+el.dataset.from,to=+el.dataset.to;
-   // A caret just after a token (…]]|) shows its markers: at a line's end it would not be drawn after
-   // hidden ones. Just before one (|[[…) they stay hidden: the caret shows before the text, and ↑/↓
-   // landing at a line's start do not shift it.
-   const active=(sel.anchor>from&&sel.anchor<=to)||(sel.focus>from&&sel.focus<=to)||
+   // A caret touching a token (|[[…]] or […]]|) shows its markers: the browser draws no caret next
+   // to hidden ones at a line's start or end.
+   const active=(sel.anchor>=from&&sel.anchor<=to)||(sel.focus>=from&&sel.focus<=to)||
      (left!==right&&left<to&&right>from);
-   el.classList.toggle('md-open',active);el.classList.toggle('md-edge',!active&&left===right&&left===from);
+   el.classList.toggle('md-open',active);
  }
  // Markup that just hid (the caret stepped out of a link) must not take the caret with it.
  if(!readMode&&!rendering&&document.activeElement===ed)keepCaretVisible(real);
@@ -1121,8 +1117,10 @@ function visualRowsForLine(line){
  }
  return rows.sort((a,b)=>a.y-b.y);
 }
+// Of spots at the same x (|[[Mar and [[|Mar while the link is closed), the later one: the caret lands
+// by the text, after the markers that then show, not before them.
 function closestCaretInRow(row,x){
- return row.positions.reduce((best,candidate)=>Math.abs(candidate.x-x)<Math.abs(best.x-x)?candidate:best).pos;
+ return row.positions.reduce((best,candidate)=>Math.abs(candidate.x-x)<=Math.abs(best.x-x)+0.5?candidate:best).pos;
 }
 // Tables: ↑/↓ go to the cell straight above/below, in the same column even when it is empty (a
 // cell of several lines is walked line by line first); into a table from outside, to the cell
