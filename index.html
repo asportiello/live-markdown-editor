@@ -340,6 +340,20 @@ body.ws-on #breadcrumb{visibility:hidden}
 /* Plugins dialog */
 .plugins-dialog{border:1px solid var(--line);border-radius:14px;padding:0;width:min(460px,calc(100vw - 32px));background:var(--panel);color:var(--ink);box-shadow:var(--shadow)}
 .plugins-dialog::backdrop{background:rgba(20,16,40,.28)}
+/* Quick switcher (⌘O). */
+.qo-dialog{border:1px solid var(--line);border-radius:12px;padding:0;width:min(560px,calc(100vw - 32px));margin:12vh auto auto;background:var(--panel);color:var(--ink);box-shadow:var(--shadow);overflow:hidden}
+.qo-dialog::backdrop{background:rgba(20,16,40,.22)}
+.qo-dialog input{display:block;width:100%;box-sizing:border-box;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:16px;padding:14px 18px;outline:none}
+.qo-list{max-height:min(420px,58vh);overflow:auto;padding:6px}
+.qo-item{display:flex;align-items:baseline;gap:10px;width:100%;border:0;background:transparent;color:var(--ink);text-align:left;padding:8px 12px;border-radius:7px;font:inherit;font-size:14px;cursor:pointer}
+.qo-item.selected{background:var(--active)}
+.qo-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qo-title mark{background:none;color:var(--accent);font-weight:700}
+.qo-item.qo-new .qo-title{color:var(--accent)}
+.qo-where{flex:none;max-width:42%;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qo-empty{padding:14px 12px;color:var(--muted);font-size:13px}
+.qo-hint{display:flex;flex-wrap:wrap;gap:4px 16px;padding:8px 16px;border-top:1px solid var(--line);color:var(--muted);font-size:11.5px}
+.qo-hint b{font-weight:600;color:var(--ink)}
 .plugins-dialog header{display:flex;align-items:center;justify-content:space-between;padding:14px 14px 10px 20px;border-bottom:1px solid var(--line)}
 .plugins-dialog header strong{font-size:15px}
 .plugins-dialog header button{border:0;background:transparent;color:var(--muted);font-size:18px;width:28px;height:28px;border-radius:7px;cursor:pointer}
@@ -542,6 +556,7 @@ body .editor .md-line.list-line>.md-task-glyph.checked,body .sync-dialog button.
 <div id="wsTabMenu" class="dropdown" role="menu" aria-label="Ações da aba"></div>
 <div id="tagColorMenu" class="dropdown tag-color-menu" role="dialog" aria-label="Cor da supertag"></div>
 <dialog id="pluginsDialog" class="plugins-dialog" aria-labelledby="pluginsTitle"><header><strong id="pluginsTitle">Plugins</strong><button id="pluginsClose" type="button" aria-label="Fechar">×</button></header><label class="plugin-row"><span class="ico" data-icon="columns"></span><span class="plugin-text"><strong>Abas e painéis</strong><span>Até 3 painéis lado a lado, cada um com suas abas e o histórico ← →. Clique abre na mesma aba, ⌘-clique em nova aba e Alt-clique no painel ao lado. Arraste a divisória para mudar as larguras. Só no computador.</span><em id="slideNote"></em></span><input type="checkbox" id="slideToggle" role="switch" aria-label="Abas e painéis"/></label><label class="plugin-row"><span class="ico" data-icon="search"></span><span class="plugin-text"><strong>Consultas</strong><span>Como o Dataview, sobre as supertags: um bloco de código consulta (três crases e “consulta”) lista as notas que batem. <b>##personagem -##inimigo</b> mostra os personagens que não são inimigos; <b>##a|##b</b> aceita qualquer uma; uma palavra solta filtra pelo texto. ## consulta só supertags (as filhas, ##pai : ##filho, contam como o pai); uma tag comum entra só quando escrita com um #, como #rascunho ou -#rascunho.</span></span><input type="checkbox" id="queryToggle" role="switch" aria-label="Consultas"/></label><label class="plugin-row kot-row"><span class="ico" data-icon="box"></span><span class="plugin-text"><strong>Kingdom of Tales: asset 3D</strong><span>Ao abrir uma nota com o nome de um asset do jogo (obstáculo, personagem, inimigo ou artefato, como Tronco gangorra ou Lobo mau), mostra o asset em 3D num painel à direita. Só no computador onde está o projeto: usa o servidor local dele, e fica ligado apenas nesta máquina.</span><em id="kotNote"></em></span><input type="checkbox" id="kotToggle" role="switch" aria-label="Kingdom of Tales: asset 3D"/></label><div class="plugin-sub kot-row"><span>Servidor</span><input id="kotUrl" type="url" spellcheck="false" autocomplete="off" placeholder="http://localhost:8766" aria-label="Endereço do servidor do Kingdom of Tales"/></div></dialog>
+<dialog id="qoDialog" class="qo-dialog" aria-label="Abrir nota"><input id="qoInput" type="text" placeholder="Digite o nome de uma nota…" autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-controls="qoList" aria-expanded="true"><div id="qoList" class="qo-list" role="listbox"></div><div class="qo-hint" id="qoHint"></div></dialog>
 <div class="toast" id="toast" aria-live="polite"></div>
 <input type="file" id="importFile" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden/>
 <input type="file" id="imageFile" accept="image/*" hidden/>
@@ -582,11 +597,11 @@ function wikiTarget(raw){return String(raw||'').split('|')[0].split('#')[0].trim
 function wikiSection(raw){return String(raw||'').split('|')[0].split('#').slice(1).join('#').trim()}
 function noteSlug(text){return normalizeWikiName(text.replace(/^#{1,6}\s+/,'' )).replace(/[^\p{L}\p{N} _-]/gu,'').replace(/\s+/g,'-')}
 function resolveWiki(raw){let target=normalizeWikiName(wikiTarget(raw));if(!target)return findNote();return notes.find(n=>!n.deleted&&!n.archived&&(normalizeWikiName(title(n))===target||normalizeWikiName(n.id)===target))||null}
-function openWiki(raw){let target=wikiTarget(raw),sectionPart=wikiSection(raw);if(!target&&!sectionPart)return;let note=resolveWiki(raw);
+function openWiki(raw,ask=true){let target=wikiTarget(raw),sectionPart=wikiSection(raw);if(!target&&!sectionPart)return;let note=resolveWiki(raw);
  // A link in a file from a Mac folder creates its note as a file in that same folder (and subfolder).
  if(!note){const from=findNote(),src=from?.src;let path='';
   if(src){path=genFilePath(src.path,target);if(!path)return;if(notes.some(o=>!o.deleted&&o.src?.folder===src.folder&&o.src.path.toLowerCase()===path.toLowerCase())){toast('Já existe um arquivo com esse nome');return}}
-  if(!confirm('Criar a nota "'+target+'"'+(src?' em '+src.name:'')+'?'))return;
+  if(ask&&!confirm('Criar a nota "'+target+'"'+(src?' em '+src.name:'')+'?'))return;
   note=src?{id:uid(),md:'',src:{folder:src.folder,name:src.name,path},createdAt:now(),updatedAt:now(),archived:false,deleted:false,pinned:false}
    :{id:uid(),md:'# '+target,createdAt:now(),updatedAt:now(),archived:false,deleted:false,pinned:false};
   notes.unshift(note);dropIdx();persist();renderNav()}
@@ -719,7 +734,7 @@ function changed(){let n=findNote();if(!n||n.deleted)return;dropIdx();if(!$('fin
 var noteScroll=new Map((()=>{try{return JSON.parse(localStorage.getItem(key+'-scroll'))||[]}catch{return []}})()),scrollSaveTimer=0;
 function rememberScroll(){if(!hasLoaded||!activeId)return;noteScroll.delete(activeId);noteScroll.set(activeId,Math.round($('paperScroll').scrollTop));while(noteScroll.size>300)noteScroll.delete(noteScroll.keys().next().value);clearTimeout(scrollSaveTimer);scrollSaveTimer=setTimeout(()=>{try{localStorage.setItem(key+'-scroll',JSON.stringify([...noteScroll]))}catch{}},400)}
 function setScroll(y){const sc=$('paperScroll');sc.style.scrollBehavior='auto';sc.scrollTop=y||0;sc.style.scrollBehavior=''}
-function choose(id){rememberScroll();wsBeforeChoose();if(hasLoaded&&genPending.size)commitGen([...genPending.keys()],false);genPending.clear();if(hasLoaded)flush();activeId=id;doc=findNote()?.md||'';hasLoaded=true;history=[];redo=[];selectionState={anchor:0,focus:0};menuSelection=null;$('findPanel').classList.add('hide');ed.replaceChildren();renderEditor(0,0,false);renderList();renderChrome();setScroll(noteScroll.get(id));wikiCandidate=null;$('wikiSuggest').classList.add('hide');if(!$('outlinePanel').classList.contains('hide'))renderOutline();app.classList.add('show-editor');$('nav').classList.remove('open');saveView();wsAfterChoose(id)}
+function choose(id){rememberScroll();wsBeforeChoose();if(hasLoaded&&genPending.size)commitGen([...genPending.keys()],false);genPending.clear();if(hasLoaded)flush();activeId=id;doc=findNote()?.md||'';hasLoaded=true;history=[];redo=[];selectionState={anchor:0,focus:0};menuSelection=null;$('findPanel').classList.add('hide');ed.replaceChildren();renderEditor(0,0,false);renderList();renderChrome();setScroll(noteScroll.get(id));wikiCandidate=null;$('wikiSuggest').classList.add('hide');if(!$('outlinePanel').classList.contains('hide'))renderOutline();app.classList.add('show-editor');$('nav').classList.remove('open');saveView();wsAfterChoose(id);qoTrack(id)}
 function saveView(){if(!hasLoaded)return;try{localStorage.setItem(key+'-view',JSON.stringify({id:activeId,section,scroll:Math.round($('paperScroll').scrollTop)}))}catch{}}
 // Files of a Mac folder (synced by the Mac helper): created here, but
 // renamed, archived and deleted only on the Mac.
@@ -2125,6 +2140,48 @@ document.addEventListener('touchcancel',()=>endPageSwipe(true),{passive:true});
 $('nav').addEventListener('click',()=>{const nav=$('nav');if(innerWidth<611&&nav.classList.contains('open'))setTimeout(()=>{if(!app.classList.contains('show-editor'))nav.classList.add('open')})},true);$('mobileBack').addEventListener('click',()=>app.classList.remove('show-editor'));
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('.dropdown,#moreButton,[data-cmd="heading"],[data-cmd="mark"]'))closeMenus();if(innerWidth<780&&!e.target.closest('#nav,#mobileNav'))$('nav').classList.remove('open')});
 document.addEventListener('keydown',e=>{let mod=e.metaKey||e.ctrlKey;if(mod&&e.key.toLowerCase()==='n'){e.preventDefault();newNote()}if(mod&&e.shiftKey&&e.key.toLowerCase()==='f'){e.preventDefault();$('search').focus();$('search').select()}else if(mod&&e.key.toLowerCase()==='f'){e.preventDefault();openNoteFind(false)}if(mod&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='e'){e.preventDefault();if(findNote())setReadMode(!readMode)}if(mod&&e.key.toLowerCase()==='h'){e.preventDefault();openNoteFind(true)}if(mod&&e.key.toLowerCase()==='s'){e.preventDefault();exportMd()}if(e.key==='Escape'){if(!$('findPanel').classList.contains('hide'))closeNoteFind();closeMenus();$('search').blur();$('nav').classList.remove('open')}if(mod&&e.shiftKey&&e.key.toLowerCase()==='m'){e.preventDefault();toolbar('mark')}});
+// Quick switcher (⌘O), as in Obsidian and Theophilus: type part of a note's name, Enter opens it.
+// Accents and case are ignored; the letters may be spread out ("mlc" finds "Malcom"). With nothing
+// typed it lists the notes opened last. ⌘Enter opens in a new tab, ⌥Enter in the pane beside; when no
+// note has that name, the last item creates it.
+const QO_KEY=key+'-recent';let qoRecent=[];try{qoRecent=JSON.parse(localStorage.getItem(QO_KEY)||'[]')}catch{}
+function qoTrack(id){qoRecent=[id,...qoRecent.filter(x=>x!==id)].slice(0,40);try{localStorage.setItem(QO_KEY,JSON.stringify(qoRecent))}catch{}}
+let qoItems=[],qoIndex=0;
+// Lower score is better; pos are the matched characters of the title, for the highlight.
+function qoScore(t,q){if(!q)return{s:0,pos:[]};const at=t.indexOf(q),span=(a,n)=>Array.from({length:n},(_,k)=>a+k);
+ if(at>=0){const word=at===0||/[\s\-–—(\/_.,:]/.test(t[at-1]);return{s:(t===q?0:at===0?1:word?2:3)*1e4+t.length,pos:span(at,q.length)}}
+ const words=q.split(/\s+/).filter(Boolean);if(words.length>1&&words.every(w=>t.includes(w))){const pos=new Set;for(const w of words)span(t.indexOf(w),w.length).forEach(k=>pos.add(k));return{s:4e4+t.length,pos:[...pos]}}
+ const qs=q.replace(/\s+/g,''),pos=[];let j=0;for(let k=0;k<t.length&&j<qs.length;k++)if(t[k]===qs[j]){pos.push(k);j++}
+ return j<qs.length?null:{s:5e4+(pos.at(-1)-pos[0])*20+t.length,pos}}
+function qoWhere(n){if(n.src){const dir=n.src.path.split('/').slice(0,-1).join(' / ');return n.src.name+(dir?' / '+dir:'')}return isMaster(n)?'Master list':''}
+function qoRender(){const raw=$('qoInput').value,q=foldText(raw.trim()),live=notes.filter(n=>!n.deleted&&!n.archived);
+ if(!q){const by=new Map(live.map(n=>[n.id,n])),seen=new Set,out=[];for(const id of qoRecent){const n=by.get(id);if(n&&id!==activeId&&!seen.has(id)){seen.add(id);out.push(n)}}
+  for(const n of [...live].sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||''))))if(n.id!==activeId&&!seen.has(n.id)){seen.add(n.id);out.push(n)}
+  qoItems=out.slice(0,40).map(n=>({n,pos:[]}))}
+ else{qoItems=live.map(n=>{const chars=[...title(n)],r=qoScore(chars.map(c=>foldText(c)[0]||c).join(''),q);return r&&{n,pos:r.pos,s:r.s,t:chars.join('')}}).filter(Boolean).sort((a,b)=>a.s-b.s||a.t.localeCompare(b.t,'pt-BR')).slice(0,60);
+  if(!qoItems.some(x=>foldText(x.t)===q))qoItems.push({create:raw.trim()})}
+ qoIndex=Math.min(qoIndex,Math.max(0,qoItems.length-1));const list=$('qoList');list.replaceChildren();
+ if(!qoItems.length)list.appendChild(mk('div','qo-empty','Nenhuma nota'));
+ qoItems.forEach((it,i)=>{const b=mk('button','qo-item'+(it.create?' qo-new':'')+(i===qoIndex?' selected':''));b.type='button';b.dataset.i=String(i);b.setAttribute('role','option');const t=mk('span','qo-title');
+  if(it.create)t.textContent='Criar nota “'+it.create+'”';else{const chars=[...title(it.n)],hit=new Set(it.pos);let run='',on=false;const put=()=>{if(run)t.appendChild(on?mk('mark','',run):document.createTextNode(run));run=''};chars.forEach((c,k)=>{const h=hit.has(k);if(h!==on){put();on=h}run+=c});put()}
+  b.appendChild(t);const w=it.create?'':qoWhere(it.n);if(w)b.appendChild(mk('span','qo-where',w));list.appendChild(b)});
+ list.children[qoIndex]?.scrollIntoView({block:'nearest'})}
+function qoSelect(i){const list=$('qoList');list.children[qoIndex]?.classList.remove('selected');qoIndex=i;const b=list.children[i];b?.classList.add('selected');b?.scrollIntoView({block:'nearest'})}
+function qoOpen(i,mode){const it=qoItems[i];if(!it)return;$('qoDialog').close();if(mode&&ws?.el)ws.nextMode=mode;
+ if(it.create){openWiki(it.create,false);return}if(it.n.id!==activeId)goToNote(it.n)}
+function qoShow(){const d=$('qoDialog');if(d.open){d.close();return}closeMenus();$('qoInput').value='';qoIndex=0;
+ $('qoHint').innerHTML='<span><b>↑↓</b> navegar</span><span><b>↵</b> abrir</span>'+(ws?.el?'<span><b>⌘↵</b> nova aba</span><span><b>⌥↵</b> ao lado</span>':'')+'<span><b>esc</b> fechar</span>';
+ qoRender();d.showModal();$('qoInput').focus()}
+document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='o'){e.preventDefault();e.stopPropagation();qoShow()}},true);
+$('qoInput').addEventListener('input',()=>{qoIndex=0;qoRender()});
+$('qoInput').addEventListener('keydown',e=>{if(e.isComposing)return;const n=qoItems.length,k=e.key,ctl=e.ctrlKey&&!e.metaKey;
+ if(k==='ArrowDown'||ctl&&(k==='n'||k==='j')){e.preventDefault();if(n)qoSelect((qoIndex+1)%n)}
+ else if(k==='ArrowUp'||ctl&&(k==='p'||k==='k')){e.preventDefault();if(n)qoSelect((qoIndex-1+n)%n)}
+ else if(k==='Enter'){e.preventDefault();qoOpen(qoIndex,e.altKey?'beside':(e.metaKey||e.ctrlKey)?'tab':'same')}});
+$('qoList').addEventListener('mousedown',e=>e.preventDefault());
+$('qoList').addEventListener('mousemove',e=>{const b=e.target.closest('.qo-item');if(b&&+b.dataset.i!==qoIndex)qoSelect(+b.dataset.i)});
+$('qoList').addEventListener('click',e=>{const b=e.target.closest('.qo-item');if(b)qoOpen(+b.dataset.i,null)});
+$('qoDialog').addEventListener('click',e=>{if(e.target===e.currentTarget)e.currentTarget.close()});
 window.addEventListener('beforeunload',()=>{if(genPending.size)commitGen([...genPending.keys()],false);flush()});
 try{if(localStorage.getItem(key)==null)persist();if(localStorage.getItem(key+'-theme')==null&&localStorage.getItem(legacyKey+'-theme')!=null)localStorage.setItem(key+'-theme',localStorage.getItem(legacyKey+'-theme'));document.body.classList.toggle('dark',localStorage.getItem(key+'-theme')==='dark');syncThemeColor();localStorage.removeItem(key+'-palette')}catch{}
 icons();renderNav();choose(activeId);if(savedView){$('paperScroll').scrollTop=savedView.scroll||0}else if(innerWidth<611)app.classList.remove('show-editor');
