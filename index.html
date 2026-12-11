@@ -2032,17 +2032,24 @@ document.addEventListener('touchcancel',()=>endPageSwipe(true),{passive:true});
  const hint=document.createElement('div');hint.setAttribute('aria-hidden','true');
  hint.style.cssText='position:fixed;top:0;left:50%;z-index:9999;width:36px;height:36px;margin-left:-18px;border-radius:50%;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--accent);pointer-events:none;transform:translateY(-60px);opacity:0';
  hint.textContent='↓';document.body.appendChild(hint);
+ // While refreshing: a spinning ring over a dimmed, blurred screen, carried across the reload.
+ const css=document.createElement('style');css.textContent='@keyframes lme-spin{to{transform:rotate(360deg)}}.lme-veil{position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,.12);background:color-mix(in srgb,var(--bg) 55%,transparent);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);opacity:0;transition:opacity .25s;pointer-events:none}.lme-veil.on{opacity:1}.lme-ring{width:20px;height:20px;border-radius:50%;border:2.5px solid color-mix(in srgb,var(--accent) 22%,transparent);border-top-color:var(--accent);animation:lme-spin .7s linear infinite}';document.head.appendChild(css);
+ const veil=document.createElement('div');veil.className='lme-veil';veil.setAttribute('aria-hidden','true');document.body.appendChild(veil);
+ const spin=()=>{hint.textContent='';hint.appendChild(Object.assign(document.createElement('div'),{className:'lme-ring'}));hint.style.transition='transform .2s,opacity .2s';hint.style.opacity='1';hint.style.transform='translateY(30px)';veil.classList.add('on')};
  let y0=null,x0=0,dy=0,scrolledAt=0;
  const hide=()=>{hint.style.transition='transform .2s,opacity .2s';hint.style.opacity='0';hint.style.transform='translateY(-60px)'};
- const show=px=>{if(px<SLACK){hide();return}const y=Math.min((px-SLACK)*DRAG,70);hint.style.transition='none';hint.style.opacity=String(Math.min((px-SLACK)/(LIMIT-SLACK),1));hint.style.transform=`translateY(${y-40}px) rotate(${px>=LIMIT?180:0}deg)`};
+ const show=px=>{if(hint.firstElementChild)hint.textContent='↓';if(px<SLACK){hide();return}const y=Math.min((px-SLACK)*DRAG,70);hint.style.transition='none';hint.style.opacity=String(Math.min((px-SLACK)/(LIMIT-SLACK),1));hint.style.transform=`translateY(${y-40}px) rotate(${px>=LIMIT?180:0}deg)`};
  document.addEventListener('scroll',()=>{scrolledAt=Date.now()},{passive:true,capture:true});
  document.addEventListener('touchstart',e=>{y0=null;dy=0;if(e.touches.length!==1||Date.now()-scrolledAt<STILL_MS||!atTop(e.target))return;const sel=getSelection();if(sel&&!sel.isCollapsed)return;y0=e.touches[0].clientY;x0=e.touches[0].clientX},{passive:true});
  document.addEventListener('touchmove',e=>{if(y0==null)return;if(e.touches.length!==1||pageSwipe?.mode){y0=null;dy=0;hide();return}
    dy=e.touches[0].clientY-y0;if(dy<=0){if(dy<-8)y0=null;hide();return}
    if(Math.abs(e.touches[0].clientX-x0)>Math.max(24,dy*SIDEWAYS)){y0=null;dy=0;hide();return}show(dy)},{passive:true});
  const end=()=>{const go=y0!=null&&dy>=LIMIT;y0=null;dy=0;if(!go){hide();return}
-   hint.style.transition='none';hint.textContent='↻';hint.style.opacity='1';hint.style.transform='translateY(30px)';
-   try{flush()}catch{}location.reload()};
+   spin();try{flush()}catch{}try{sessionStorage.setItem('lme-refreshing','1')}catch{}
+   setTimeout(()=>location.reload(),550)};
+ // Back from a pull-to-refresh: keep spinning a moment, then fade out.
+ let back=false;try{back=sessionStorage.getItem('lme-refreshing')==='1';sessionStorage.removeItem('lme-refreshing')}catch{}
+ if(back){veil.style.transition='none';spin();hint.style.transition='none';void veil.offsetWidth;veil.style.transition='';setTimeout(()=>{veil.classList.remove('on');hide();setTimeout(()=>{hint.textContent='↓'},250)},450)}
  document.addEventListener('touchend',end,{passive:true});document.addEventListener('touchcancel',()=>{y0=null;dy=0;hide()},{passive:true});
 })();
 // With the list beside it, the phone menu stays open while you pick sections and folders.
