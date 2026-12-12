@@ -223,6 +223,9 @@ body.dark{--stg-purple:#a98bff;--stg-blue:#79a8ff;--stg-green:#5fd08a;--stg-oran
    up to the pane's width less a small gutter, and stays centred on the text. Every row gets the same width. */
 .paper-scroll{container-type:inline-size}
 .paper .editor .md-line.table-line{--tw:min(calc(100cqw - 48px),max(100%,calc(var(--table-cols,2)*112px)));width:var(--tw);margin-left:calc((100% - var(--tw))/2)}
+/* Space above and below each table, so it does not touch the text around it. */
+.paper .editor .md-line.table-line.table-head{margin-top:16px}
+.paper .editor .md-line.table-line:has(+.md-line:not(.table-line)),.paper .editor .md-line.table-line:last-child{margin-bottom:16px}
 .editor .table-line .md-content{display:grid;grid-template-columns:repeat(var(--table-cols,2),minmax(0,1fr));border-left:1px solid var(--line);border-top:1px solid var(--line);background:var(--bg);white-space:normal}
 .editor .table-line .md-table-cell{padding:9px 10px;min-width:0;overflow-wrap:anywhere;border-right:1px solid var(--line);white-space:pre-wrap}
 .editor .table-line.table-head .md-table-cell{font-weight:760;background:var(--panel2)}
