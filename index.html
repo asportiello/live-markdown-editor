@@ -2146,6 +2146,9 @@ $('kotResize').addEventListener('pointerdown',e=>{e.preventDefault();const el=e.
  const up=()=>{el.removeEventListener('pointermove',move);document.body.classList.remove('kot-dragging');if(w)try{localStorage.setItem(key+'-kotw',String(w))}catch{}};
  el.addEventListener('pointermove',move);el.addEventListener('pointerup',up,{once:true});el.addEventListener('pointercancel',up,{once:true})});
 addEventListener('resize',()=>{kotRefresh();kotMark()});
+// The project gains models while this window stays open: back on the window (after half a minute away
+// or more), it asks again which names have one, instead of keeping the "no model" answers from before.
+kot.asked=Date.now();addEventListener('focus',()=>{if(!kot.on||Date.now()-kot.asked<30e3)return;kot.asked=Date.now();kot.v=Date.now().toString(36);kot.known.clear();kotReset();kotMark()});
 kotRefresh();kotMark();
 $('pluginsClose').addEventListener('click',()=>$('pluginsDialog').close());
 $('pluginsDialog').addEventListener('click',e=>{if(e.target===e.currentTarget)e.currentTarget.close()});
