@@ -226,6 +226,9 @@ body.dark{--stg-purple:#a98bff;--stg-blue:#79a8ff;--stg-green:#5fd08a;--stg-oran
 .editor .table-line .md-content{display:grid;grid-template-columns:repeat(var(--table-cols,2),minmax(0,1fr));border-left:1px solid var(--line);border-top:1px solid var(--line);background:var(--bg);white-space:normal}
 .editor .table-line .md-table-cell{padding:9px 10px;min-width:0;overflow-wrap:anywhere;border-right:1px solid var(--line);white-space:pre-wrap}
 .editor .table-line.table-head .md-table-cell{font-weight:760;background:var(--panel2)}
+/* Header cells are centred, except the first column's: it titles the rows, so it stays aligned with them. */
+.editor .table-line.table-head .md-table-cell{text-align:center}
+.editor .table-line.table-head .md-content>.md-table-cell:first-child,.editor .table-line.table-head .md-content>.md-table-empty:first-child+.md-table-pipe+.md-table-cell{text-align:left}
 .editor .table-line:not(.table-head) .md-table-cell{border-bottom:1px solid var(--line)}
 .editor .table-line .md-table-pipe{display:none}
 /* The spaces around a cell's text stay in the source but take no width, so wrapped text lines up. */
