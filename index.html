@@ -1903,11 +1903,11 @@ function openNoteMenu(card,x,y){const id=card.dataset.id,n=notes.find(o=>o.id===
  const items=n.deleted?[it('restore','upload','Restaurar'),'<hr>',it('delete','trash-2','Excluir definitivamente',1)]
   :[it('open','book-open','Abrir'),it('rename','square-pen','Renomear'),it('copy','copy','Copiar Markdown'),it('export','download','Exportar .md'),'<hr>',it('pin','pin',n.pinned?'Desafixar':'Fixar'),it('master','list-tree',isMaster(n)?'Deixar de ser master list':'Tornar master list'),...(n.src?[it('delete','trash-2','Mover para o Lixo do Mac',1)]:[it('archive','archive',n.archived?'Desarquivar':'Arquivar'),it('delete','trash-2','Mover para lixeira',1)])];
  const m=$('noteMenu');m.innerHTML=items.join('');icons();m.classList.add('show');const r=m.getBoundingClientRect();m.style.left=Math.max(8,Math.min(innerWidth-r.width-8,x))+'px';m.style.top=Math.max(8,Math.min(innerHeight-r.height-8,y))+'px'}
-// Hover preview of a linked note, in reading mode, as in Theophilus and Obsidian: rest the pointer on a [[link]] or on a
-// generator item that is a note. The preview stays while the pointer is on it; links inside it open
+// Hover preview of a linked note, as in Theophilus and Obsidian: rest the pointer on a [[link]] or on a
+// generator item that is a note. In reading mode it opens by itself; while editing, only with ⌘ held (or pressed over the link). The preview stays while the pointer is on it; links inside it open
 // their own preview; a click opens the note (⌘/Alt follow the tabs plugin's modes).
 const HOVER_SEL='.kind-wiki[data-wiki],.kind-embed[data-wiki],.gen-title.is-linked';
-var hov={pops:[],showT:0,hideT:0};
+var hov={pops:[],showT:0,hideT:0,over:null};
 function hoverNote(el){if(el.matches('.gen-title')){if(el.dataset.gt)return genFind(el.dataset.gt);const raw=el.closest('.md-line')?.dataset.raw;return raw!=null?genFind(genTitle(raw)):null}return resolveWiki(el.dataset.wiki)}
 function hoverClose(from=0){clearTimeout(hov.hideT);for(const p of hov.pops.splice(from))p.el.remove()}
 // A read-only rendering of a note, with the editor's own blocks and inline pieces.
@@ -1941,13 +1941,17 @@ function hoverPlace(pop){const r=pop._anchor,M=12,w=pop.offsetWidth,h=pop.offset
 function kotHoverBox(n){if(!kot?.on||innerWidth<WS_MIN||kotTouch())return null;const t=title(n).trim(),known=kot.known.get(t);if(!t||known===null)return null;
  const box=mk('div','hover-kot'+(known?' ready':'')),f=document.createElement('iframe');f.setAttribute('sandbox','allow-scripts allow-same-origin');f.setAttribute('allow','local-network-access; local-network; loopback-network');f.setAttribute('referrerpolicy','no-referrer');f.title='Asset 3D de '+t;
  f.src=known?kot.base+'/'+known+(known.includes('?')?'&':'?')+'ui=0':kot.base+'/nota.html?name='+encodeURIComponent(t)+'&v='+kot.v;box.appendChild(f);return box}
-document.addEventListener('mouseover',e=>{if(!matchMedia('(hover:hover) and (pointer:fine)').matches)return;
- // Only in reading mode: while editing, the pointer over a link should not open anything.
- if(!readMode){clearTimeout(hov.showT);if(hov.pops.length)hoverClose(0);return}const t=e.target;
+document.addEventListener('mouseover',e=>{if(!matchMedia('(hover:hover) and (pointer:fine)').matches)return;const t=e.target;hov.over=t;
  let keep=0;hov.pops.forEach((p,i)=>{if(p.el.contains(t)||p.anchor.contains(t))keep=i+1});
  clearTimeout(hov.hideT);if(keep<hov.pops.length)hov.hideT=setTimeout(()=>hoverClose(keep),220);
  const link=t.closest?.(HOVER_SEL);clearTimeout(hov.showT);if(!link||e.buttons||hov.pops.some(p=>p.anchor===link))return;
- hov.showT=setTimeout(()=>{if(link.isConnected&&link.matches(':hover'))try{hoverShow(link)}catch(err){console.error('prévia',err)}},300)});
+ // While editing, the pointer over a link opens nothing unless ⌘ is held; links inside a preview open as in reading mode.
+ const quiet=!readMode&&!link.closest('.hover-pop');if(quiet&&!e.metaKey)return;
+ hov.showT=setTimeout(()=>{if(link.isConnected&&link.matches(':hover'))try{hoverShow(link)}catch(err){console.error('prévia',err)}},quiet?60:300)});
+// ⌘ pressed with the pointer resting on a link, while editing: open its preview now.
+document.addEventListener('keydown',e=>{if(e.key!=='Meta'||e.repeat||readMode||!matchMedia('(hover:hover) and (pointer:fine)').matches)return;
+ const link=hov.over?.closest?.(HOVER_SEL);if(!link||!link.isConnected||!link.matches(':hover')||hov.pops.some(p=>p.anchor===link))return;
+ clearTimeout(hov.showT);try{hoverShow(link)}catch(err){console.error('prévia',err)}});
 document.addEventListener('click',e=>{const pop=e.target.closest?.('.hover-pop');if(!pop)return;if(String(getSelection()||''))return;e.preventDefault();
  const tag=e.target.closest('[data-meta-tag]');if(tag){hoverClose(0);showTag(tag.dataset.metaTag);return}
  const par=e.target.closest('[data-meta-note]'),link=e.target.closest(HOVER_SEL),n=par?notes.find(x=>x.id===par.dataset.metaNote):link?hoverNote(link):notes.find(x=>x.id===pop.dataset.note);
