@@ -169,6 +169,10 @@ body.dark{--stg-purple:#a98bff;--stg-blue:#79a8ff;--stg-green:#5fd08a;--stg-oran
   font:inherit;
   line-height:1.75;
 }
+/* Task source ("- [ ]") is wider than the gutter: right-align it against the text, with "[ ]"
+   where the checkbox was, and center it on the text line (the prefix font is .85em). */
+.editor .md-line.list-line.line-task.md-active>.md-prefix{width:auto;left:calc(23px + var(--nest,0)*25px);transform:translateX(-100%);justify-content:flex-end;height:2.06em}
+.editor .md-line.list-line.line-task.md-active>.md-prefix>.md-prefix-symbol{position:static;transform:none}
 /* Consecutive Markdown `> ` lines make a single continuous quote.
    Only the first/last line of the group gets vertical outer spacing. */
 .editor .md-line.quote-line{border-left:3px solid var(--accent);padding-left:16px;margin-top:0;margin-bottom:0;color:var(--muted);font-style:italic}
