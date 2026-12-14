@@ -256,7 +256,7 @@ body.dark{--stg-purple:#a98bff;--stg-blue:#79a8ff;--stg-green:#5fd08a;--stg-oran
 .editor .md-line.quote-line{margin-left:calc((var(--quote-depth,1) - 1)*17px)}.editor .md-line.quote-callout,.editor .md-line.quote-callout-cont{background:var(--accentweak);font-style:normal;color:var(--ink);padding-right:12px;border-left-width:4px}.editor .md-line .code-string{color:#b97442}.editor .md-line .code-number{color:#6290bb}.editor .md-line .code-keyword{color:#b26896;font-weight:600}.editor .md-line .code-comment{color:#8a9a8b;font-style:italic}.editor .kind-math sup,.editor .kind-math sub{font-size:.75em}.editor .md-line .md-visual{display:block;margin:8px 0 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);max-width:100%;cursor:default}
 .editor .md-line .md-visual[hidden]{display:none}
 /* Consultas: outside the caret, a query block shows only its results. */
-.editor .md-line.q-src:not(.q-open){display:none}.editor .md-line.q-host:not(.q-open){display:block}.editor .md-line.q-host:not(.q-open)>:not(.q-widget){display:none}.editor .md-line.code-line.q-host:not(.q-open){background:none;border:0;padding:0;margin:0;min-height:0}.editor .q-widget{display:block;margin:4px 0 14px;user-select:none;-webkit-user-select:none}
+.editor .md-line.q-src:not(.q-open){display:none}.editor .md-line.q-host:not(.q-open){display:block}.editor .md-line.q-host:not(.q-open)>:not(.q-widget){display:none}.editor .md-line.code-line.q-host:not(.q-open){background:none;border:0;padding:0;margin:0;min-height:0}.editor .q-widget{display:block;margin:4px 0 14px;user-select:none;-webkit-user-select:none}.editor .kot-embed iframe{display:block;width:100%;border:1px solid rgba(120,100,90,.25);border-radius:10px;background:#ebe3dc}.editor .kot-embed-off{padding:12px 14px;border:1px dashed rgba(120,100,90,.35);border-radius:10px;opacity:.75;font-size:.9em}
 .editor .kind-comment>.md-token-body{color:var(--muted);opacity:.45;font-size:.8em}
 .editor .kind-embed>.md-token-body{color:var(--accent);border-bottom:1px dashed var(--accent);cursor:pointer}
 .outline-panel{position:absolute;z-index:11;right:10px;top:10px;bottom:60px;width:min(280px,calc(100% - 12px));background:var(--panel);border-left:1px solid var(--line);box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column}
@@ -1751,14 +1751,17 @@ function paintQueries(sel){if(!queryBlocks.length)return;const left=Math.min(sel
 function refreshRichPreviews(){
  // The visual previews contain only canvases/images, so textContent stays identical to Markdown.
  let fenceStart=-1,language='';queryBlocks=[];for(const line of lineData){const el=line.el;
-  el.querySelectorAll(':scope > .md-visual,:scope > .md-render-image').forEach(n=>n.remove());el.classList.remove('q-src','q-host','q-open');
+  el.querySelectorAll(':scope > .md-visual:not(.kot-embed),:scope > .md-render-image').forEach(n=>n.remove());el.classList.remove('q-src','q-host','q-open');let oldEmbed=el.querySelector(':scope > .kot-embed');
   if(line.info.type==='fence'){
    if(fenceStart<0){fenceStart=line.i;language=line.info.language.toLowerCase()}
    else{if(['mermaid','mmd'].includes(language))drawMermaidPreview(el,lineData.slice(fenceStart+1,line.i).map(l=>l.raw).join('\n'));
     else if(language==='consulta'&&querySetting){const body=lineData.slice(fenceStart+1,line.i),els=lineData.slice(fenceStart,line.i+1).map(l=>l.el),first=body[0],host=queryWidget(body.map(l=>l.raw).join('\n'),first?first.start+first.raw.length:lineData[fenceStart].start);
      for(const e of els)e.classList.add('q-src');el.classList.add('q-host');el.appendChild(host);queryBlocks.push({from:lineData[fenceStart].start,to:line.start+line.raw.length,els,host})}
+    else if(language==='jogo'||language==='kot'){const body=lineData.slice(fenceStart+1,line.i),els=lineData.slice(fenceStart,line.i+1).map(l=>l.el),host=kotEmbed(body.map(l=>l.raw),oldEmbed);if(host===oldEmbed)oldEmbed=null;
+     for(const e of els)e.classList.add('q-src');el.classList.add('q-host');if(host.parentNode!==el)el.appendChild(host);queryBlocks.push({from:lineData[fenceStart].start,to:line.start+line.raw.length,els,host})}
     fenceStart=-1;language=''}
   }
+  if(oldEmbed)oldEmbed.remove();
   if(line.info.type==='plain'&&/^\s*!\[.+?\]\(https?:\/\/[^\s)]+\)\s*$/.test(line.raw)){
    const m=line.raw.match(/^\s*!\[(.*?)\]\((https?:\/\/[^\s)]+)\)\s*$/),img=document.createElement('img');img.className='md-render-image';img.src=m[2];img.alt=m[1];img.contentEditable='false';img.loading='lazy';img.referrerPolicy='no-referrer';el.appendChild(img)
   }
@@ -1938,6 +1941,14 @@ function hoverShow(el){const n=hoverNote(el);if(!n||n.deleted)return;const level
 // Below the link (above it when there is no room), inside the window; again when the 3D view grows it.
 function hoverPlace(pop){const r=pop._anchor,M=12,w=pop.offsetWidth,h=pop.offsetHeight;let x=Math.min(innerWidth-w-M,Math.max(M,r.left)),y=r.bottom+8;if(y+h>innerHeight-M)y=r.top-h-8>=M?r.top-h-8:innerHeight-h-M;y=Math.max(M,Math.min(y,innerHeight-h-M));x=Math.max(M,x);pop.style.left=x+'px';pop.style.top=y+'px'}
 // With the Kingdom of Tales plugin on, a note that is a game asset shows it in 3D in its preview.
+// ```jogo block: a page of the Kingdom of Tales project in the note (first line: its path, e.g. equipamentos.html?povo=anoes;
+// "altura 640" on a line sets the height). Kept across renders while the source is the same, so the page keeps its state.
+function kotEmbed(lines,old){const L=lines.map(s=>s.trim()).filter(Boolean),path=(L.find(s=>!/^altura\s+\d+$/i.test(s))||'').replace(/^\/+/,''),hm=L.map(s=>s.match(/^altura\s+(\d+)$/i)).find(Boolean),h=Math.max(160,Math.min(2400,hm?+hm[1]:560));
+ const ok=/^[\w\-./%]+(\?[^\s]*)?$/.test(path)&&!path.includes('..'),live=ok&&kot?.on&&innerWidth>=WS_MIN&&!kotTouch(),k=(live?kot.base:'off')+'|'+path+'|'+h;
+ if(old&&old.dataset.key===k)return old;old?.remove();const host=mk('div','md-visual q-widget kot-embed');host.contentEditable='false';host.dataset.key=k;
+ if(live){const f=document.createElement('iframe');f.setAttribute('sandbox','allow-scripts allow-same-origin');f.setAttribute('allow','local-network-access; local-network; loopback-network');f.setAttribute('referrerpolicy','no-referrer');f.title='Kingdom of Tales: '+path;f.style.height=h+'px';f.src=kot.base+'/'+path;host.appendChild(f)}
+ else host.appendChild(mk('div','kot-embed-off',ok?'Página do Kingdom of Tales ('+path+'): ligue o plugin Kingdom of Tales em Plugins, no computador onde está o projeto.':'Bloco jogo: a primeira linha deve ser o caminho de uma página do projeto, como equipamentos.html.'));
+ return host}
 function kotHoverBox(n){if(!kot?.on||innerWidth<WS_MIN||kotTouch())return null;const t=title(n).trim(),known=kot.known.get(t);if(!t||known===null)return null;
  const box=mk('div','hover-kot'+(known?' ready':'')),f=document.createElement('iframe');f.setAttribute('sandbox','allow-scripts allow-same-origin');f.setAttribute('allow','local-network-access; local-network; loopback-network');f.setAttribute('referrerpolicy','no-referrer');f.title='Asset 3D de '+t;
  f.src=known?kot.base+'/'+known+(known.includes('?')?'&':'?')+'ui=0':kot.base+'/nota.html?name='+encodeURIComponent(t)+'&v='+kot.v;box.appendChild(f);return box}
@@ -2134,7 +2145,7 @@ function kotReset(){const c=kot.ck;c.frame?.remove();c.frame=null;c.ready=false;
 addEventListener('message',e=>{const c=kot.ck,d=e.data;if(!c.frame||e.source!==c.frame.contentWindow||e.origin!==kot.base)return;
  if(d?.type==='kot-check-ready'){c.ready=true;kotAsk();return}
  if(d?.type==='kot-checked'&&d.results&&typeof d.results==='object'){for(const [n,h] of Object.entries(d.results))kot.known.set(n,typeof h==='string'&&kotHref(h)?h:null);kotMark()}});
-function setKot(on){kot.on=on;try{localStorage.setItem(key+'-kot',on?'on':'off')}catch{}kot.name=null;clearTimeout(kot.timer);if(!on){kotShow(false);$('kotFrame').src='about:blank';kotReset()}else kotRefresh();kotMark();toast(on?'Kingdom of Tales ligado':'Kingdom of Tales desligado')}
+function setKot(on){kot.on=on;try{localStorage.setItem(key+'-kot',on?'on':'off')}catch{}kot.name=null;clearTimeout(kot.timer);if(!on){kotShow(false);$('kotFrame').src='about:blank';kotReset()}else kotRefresh();kotMark();refreshRichPreviews();toast(on?'Kingdom of Tales ligado':'Kingdom of Tales desligado')}
 // Only on the computer that has the project: hidden on phones and tablets; the dialog checks that the
 // project's server answers on this machine, and the plugin can only be turned on where it does.
 function kotTouch(){return matchMedia('(pointer:coarse)').matches&&!matchMedia('(any-pointer:fine)').matches}
@@ -2143,7 +2154,7 @@ function kotProbe(){const rows=document.querySelectorAll('.kot-row'),hide=kotTou
  note.textContent='Procurando o servidor do projeto nesta máquina…';t.disabled=!kot.on;const base=kot.base,ac=new AbortController(),tm=setTimeout(()=>ac.abort(),2500);
  fetch(base+'/nota.html',{mode:'no-cors',cache:'no-store',signal:ac.signal}).then(()=>true,()=>false).then(ok=>{clearTimeout(tm);if(base!==kot.base)return;t.disabled=!ok&&!kot.on;note.textContent=ok?'Servidor encontrado nesta máquina.':'Servidor do projeto não encontrado nesta máquina ('+base+').'})}
 $('kotToggle').addEventListener('change',e=>setKot(e.target.checked));
-$('kotUrl').addEventListener('change',e=>{const u=kotOrigin(e.target.value);if(!u){toast('Endereço inválido');e.target.value=kot.base;return}kot.base=u;kot.known.clear();kotReset();e.target.value=u;try{localStorage.setItem(key+'-koturl',u)}catch{}kot.name=null;kot.warned=false;kotRefresh();kotProbe()});
+$('kotUrl').addEventListener('change',e=>{const u=kotOrigin(e.target.value);if(!u){toast('Endereço inválido');e.target.value=kot.base;return}kot.base=u;kot.known.clear();kotReset();e.target.value=u;try{localStorage.setItem(key+'-koturl',u)}catch{}kot.name=null;kot.warned=false;kotRefresh();kotProbe();refreshRichPreviews()});
 $('kotClose').addEventListener('click',()=>{kot.closed=kot.name;kotShow(false)});
 $('kotResize').addEventListener('pointerdown',e=>{e.preventDefault();const el=e.currentTarget;el.setPointerCapture(e.pointerId);document.body.classList.add('kot-dragging');let w=0;
  const move=ev=>{w=Math.round(Math.max(260,Math.min(innerWidth-620,innerWidth-ev.clientX)));document.documentElement.style.setProperty('--kot',w+'px')};
