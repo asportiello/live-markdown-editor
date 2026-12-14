@@ -114,6 +114,10 @@ html,body{touch-action:manipulation}
 .editor .md-line.list-line>.md-task-glyph.checked:before{content:'✓';font-size:12px;font-weight:800;line-height:1}
 .editor .md-line.line-task:has(>.md-task-glyph.checked)>.md-content{color:var(--muted);text-decoration:line-through}
 .editor .md-line.list-line.md-active>.md-task-glyph{display:none}
+.editor .md-review{display:inline-flex;align-items:center;justify-content:center;vertical-align:-3px;width:17px;height:17px;margin-left:8px;padding:0;border:1.6px solid var(--accent);border-radius:5px;background:transparent;color:white;font:800 12px/1 system-ui,sans-serif;cursor:pointer;user-select:none}
+.editor .md-review.is-aprovado{background:#2f9e57;border-color:#2f9e57}.editor .md-review.is-aprovado:before{content:'✓'}
+.editor .md-review.is-reprovado{background:#d4473b;border-color:#d4473b}.editor .md-review.is-reprovado:before{content:'✕'}
+.editor .md-line:not(.md-active) .hash-tag.review-tag{display:none}
 /* Generator list (`[-] ` items): every item is a note. The diamond opens it. */
 .editor .md-line.list-line>.md-gen-glyph{position:absolute;left:calc(0px + var(--nest,0)*25px);top:4px;width:19px;height:21px;border:0;border-radius:5px;background:transparent;color:var(--accent);cursor:pointer;padding:0;display:inline-flex;align-items:center;justify-content:center;opacity:.9}
 .editor .md-line.list-line>.md-gen-glyph:before{content:'';width:8px;height:8px;border:1.6px solid currentColor;border-radius:2px;transform:rotate(45deg)}
@@ -932,7 +936,7 @@ function renderEditor(a=selectionState.anchor,b=selectionState.focus,focus=false
   line.appendChild(p);
 }
  let content=mk('span','md-content');if(info.type==='divider'&&!isActive)line.classList.add('rule-hidden');if(info.type==='table')renderTableCells(content,info.body,offset,{anchor:a,focus:b});else if(info.type==='math-block')renderBasicMath(content,info.body);else if(info.type==='code')renderCodeText(content,info.body,codeLang);else if(info.type==='fence'||info.type==='yaml'||info.type==='math-fence')content.appendChild(document.createTextNode(info.body));else if(info.gen)genBodyDOM(content,info,raw,offset+info.prefix.length,{anchor:a,focus:b});
- else inlineToDOM(content,info.body,offset+info.prefix.length,{anchor:a,focus:b});line.appendChild(content);if(!content.textContent&&!content.querySelector('br,img,canvas,svg'))content.appendChild(document.createElement('br')); // an empty line, or a marker with no text yet ("1. ", "## "): the <br> holds the caret
+ else inlineToDOM(content,info.body,offset+info.prefix.length,{anchor:a,focus:b});line.appendChild(content);if(!content.textContent&&!content.querySelector('br,img,canvas,svg'))content.appendChild(document.createElement('br'));reviewBox(line,content,raw,i,info); // an empty line, or a marker with no text yet ("1. ", "## "): the <br> holds the caret
  if(info.type==='fence'&&info.language){let badge=mk('span','code-language');badge.setAttribute('data-lang',info.language);line.appendChild(badge)}
  if(info.type==='heading'||(['bullet','ordered','task'].includes(info.type)&&i+1<lines.length&&['bullet','ordered','task'].includes(blockInfo(lines[i+1],false).type)&&blockInfo(lines[i+1],false).indent>info.indent)){let btn=mk('button','fold-handle');btn.type='button';btn.contentEditable='false';btn.setAttribute('data-fold',String(i));btn.title='Recolher ou expandir';btn.tabIndex=-1;line.insertBefore(btn,line.firstChild);if(info.type!=='heading')line.classList.add('foldable-list')}
  
@@ -1785,6 +1789,14 @@ function drawMermaidPreview(el,source){if(!/^\s*(?:flowchart|graph)\s+(?:TD|TB|L
 
 function downloadFile(data,name,type){let blob=new Blob([data],{type}),href=URL.createObjectURL(blob),a=document.createElement('a');a.href=href;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(href),1500)}
 function exportMd(){if(!findNote())return;flush();let name=title(findNote()).replace(/[^\p{L}\p{N} _-]/gu,'').trim().replace(/\s+/g,'-')||'nota';downloadFile(doc+'\n'.repeat(!doc.endsWith('\n')) ,name+'.md','text/markdown;charset=utf-8');toast('Markdown exportado')}
+// Review box: a line ending in #proposta or #check gets a box at its end. A click cycles the tag:
+// pending → #aprovado → #reprovado → #proposta. The tag is the state, so every device and query sees it;
+// it stays hidden until the line is edited.
+const REVIEW_END=/(^|\s)#(proposta|check|aprovado|reprovado)[ \t]*$/u,REVIEW_NEXT={proposta:'aprovado',check:'aprovado',aprovado:'reprovado',reprovado:'proposta'};
+function reviewBox(line,content,raw,i,info){if(['code','fence','yaml','table','math-block','math-fence'].includes(info.type))return;const m=raw.match(REVIEW_END);if(!m)return;
+ const st=m[2]==='aprovado'||m[2]==='reprovado'?m[2]:'pendente',tags=content.querySelectorAll('.hash-tag');for(const h of tags)if(h.textContent==='#'+m[2])h.classList.add('review-tag');
+ const b=mk('button','md-review is-'+st);b.type='button';b.contentEditable='false';b.tabIndex=-1;b.dataset.reviewLine=String(i);b.title=st==='pendente'?'Aprovar':st==='aprovado'?'Aprovado · clique para reprovar':'Reprovado · clique para voltar a proposta';b.setAttribute('aria-label',b.title);line.classList.add('has-review');line.appendChild(b)}
+function cycleReview(i){const l=lineData[i];if(!l)return;const m=l.raw.match(REVIEW_END);if(!m)return;const at=l.start+m.index+m[1].length+1,old=selectionOffsets();checkpoint('review');doc=doc.slice(0,at)+REVIEW_NEXT[m[2]]+doc.slice(at+m[2].length);renderEditor(old.anchor,old.focus,document.activeElement===ed);changed()}
 function toggleTask(i){let l=lineData[i];if(!l)return;let m=l.raw.match(/^([ \t]*[-+*] [ \t]*\[)([ xX])(\][ \t]*)/);if(!m)return;let pos=l.start+m[1].length,old=selectionOffsets();checkpoint('task');doc=doc.slice(0,pos)+(m[2]===' '?'x':' ')+doc.slice(pos+1);renderEditor(old.anchor,old.focus,document.activeElement===ed);changed()}
 function toggleTheme(){document.body.classList.toggle('dark');try{localStorage.setItem(key+'-theme',document.body.classList.contains('dark')?'dark':'light')}catch{}syncThemeColor();toast(document.body.classList.contains('dark')?'Tema escuro':'Tema claro')}
 // Browser/status bar color follows the app's own theme, not only the system's.
@@ -1871,6 +1883,7 @@ ed.addEventListener('click',e=>{
  let folding=e.target.closest('[data-fold]');if(folding){e.preventDefault();e.stopPropagation();toggleFold(+folding.dataset.fold);return}
  let foot=e.target.closest('.kind-footnote[data-footnote]');if(foot&&!e.altKey){e.preventDefault();const inDef=foot.closest('.footnote-line');footnoteJump(foot.dataset.footnote,!inDef);return}
  let embed=e.target.closest('.kind-embed[data-wiki]');if(embed&&!e.altKey){e.preventDefault();openWiki(embed.dataset.wiki);return}
+ let rv=e.target.closest('[data-review-line]');if(rv){e.preventDefault();cycleReview(+rv.dataset.reviewLine);return}
  let t=e.target.closest('[data-task-line]');if(t){e.preventDefault();toggleTask(+t.dataset.taskLine);return}
  let genGlyph=e.target.closest('[data-gen-line]');if(genGlyph){e.preventDefault();openGenItem(+genGlyph.dataset.genLine);return}
  // A smart tag opens its view on a click, except on the line being edited, where the click only
