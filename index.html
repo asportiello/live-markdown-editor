@@ -935,10 +935,12 @@ function renderEditor(a=selectionState.anchor,b=selectionState.focus,focus=false
  frag.appendChild(line);lineData.push({i,start:offset,raw,el:line,info});offset+=raw.length+1;if(info.openFence){inCode=!inCode;codeLang=inCode?info.language:'';}}
  // Reconcile changed lines in place. Unchanged lines retain their text nodes,
  // preventing a keystroke elsewhere from destroying this line's DOM/selection.
+ // md-active and the q-* classes (set after rendering by refreshRichPreviews) don't count: a query or game block keeps its line
+ const lineClass=n=>n.className.replace(/\b(md-active|q-src|q-host|q-open)\b/g,'').replace(/\s+/g,' ').trim();
  const fresh=[...frag.children],desired=fresh.map((candidate,i)=>{
    const prior=previousRows[i];
    if(!prior||prior.dataset.raw!==candidate.dataset.raw||
-      prior.className.replace(/\bmd-active\b/g,'').trim()!==candidate.className.replace(/\bmd-active\b/g,'').trim())return candidate;
+      lineClass(prior)!==lineClass(candidate))return candidate;
    const difference=(+candidate.dataset.start)-(+prior.dataset.start);
    if(difference){for(const token of prior.querySelectorAll('.md-token')){
      for(const field of ['from','bodyStart','bodyEnd','to'])
