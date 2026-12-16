@@ -1772,8 +1772,8 @@ function refreshRichPreviews(){
     fenceStart=-1;language=''}
   }
   if(oldEmbed)oldEmbed.remove();
-  if(line.info.type==='plain'&&/^\s*!\[.+?\]\(https?:\/\/[^\s)]+\)\s*$/.test(line.raw)){
-   const m=line.raw.match(/^\s*!\[(.*?)\]\((https?:\/\/[^\s)]+)\)\s*$/),img=document.createElement('img');img.className='md-render-image';img.src=m[2];img.alt=m[1];img.contentEditable='false';img.loading='lazy';img.referrerPolicy='no-referrer';el.appendChild(img)
+  if(line.info.type==='plain'){const m=line.raw.match(/^\s*!\[(.*?)\]\(([^\s)]+)\)\s*$/),src=m&&imageSrc(m[2]);
+   if(src){const img=document.createElement('img');img.className='md-render-image';img.src=src;img.alt=m[1];img.contentEditable='false';img.loading='lazy';img.referrerPolicy='no-referrer';el.appendChild(img)}
   }
   if(line.raw.includes('![[')){const m=line.raw.match(/!\[\[([^\]]+)\]\]/);if(m){let note=resolveWiki(m[1]);if(note){let canvas=document.createElement('canvas');canvas.className='md-visual';canvas.contentEditable='false';canvas.width=650;canvas.height=95;canvas.style.width='100%';canvas.style.height='auto';let ctx=canvas.getContext('2d');ctx.fillStyle='#e7d6ca';ctx.fillRect(0,0,650,95);ctx.fillStyle='#493830';ctx.font='bold 19px sans-serif';ctx.fillText(title(note).slice(0,50),18,33);ctx.font='15px sans-serif';ctx.fillText(preview(note).slice(0,79),18,66);el.appendChild(canvas)}}}
  }
@@ -2168,6 +2168,12 @@ function setKot(on){kot.on=on;try{localStorage.setItem(key+'-kot',on?'on':'off')
 // Only on the computer that has the project: hidden on phones and tablets; the dialog checks that the
 // project's server answers on this machine, and the plugin can only be turned on where it does.
 function kotTouch(){return matchMedia('(pointer:coarse)').matches&&!matchMedia('(any-pointer:fine)').matches}
+// The address of a Markdown image. A relative path ("../renders/x.png") in a note of a Mac folder
+// comes from the project's local server, with the plugin on: the folder (e.g. Lore) is served at its root.
+function imageSrc(u){if(/^https?:\/\//i.test(u))return u;
+ try{if(!kot.on||/^[a-z][a-z0-9+.-]*:/i.test(u)||u.startsWith('//'))return null;const n=findNote();if(!n?.src?.name)return null;
+  const dir=n.src.path.includes('/')?n.src.path.slice(0,n.src.path.lastIndexOf('/')+1):'';
+  return new URL(u,kot.base+'/'+[n.src.name,...dir.split('/')].map(encodeURIComponent).join('/')).href}catch{return null}}
 function kotProbe(){const rows=document.querySelectorAll('.kot-row'),hide=kotTouch();rows.forEach(r=>r.classList.toggle('hide',hide));if(hide)return;
  const note=$('kotNote'),t=$('kotToggle');if(innerWidth<WS_MIN){note.textContent='Disponível em telas mais largas (computador).';return}
  note.textContent='Procurando o servidor do projeto nesta máquina…';t.disabled=!kot.on;const base=kot.base,ac=new AbortController(),tm=setTimeout(()=>ac.abort(),2500);
