@@ -497,6 +497,14 @@ body.kot-dragging iframe{pointer-events:none}
 .hover-pop .meta-tag{font-size:11.5px;padding:5px 9px 5px 7px}
 .hover-pop .meta-parent{font-size:11px;padding:4px 8px 4px 7px}
 .hover-pop .editor{min-height:0;zoom:.86}
+.ref-pair,.editor .md-line .ref-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 10px;max-width:760px;border:0;background:none;padding:0}
+.ref-pair figure{margin:0;display:flex;flex-direction:column;gap:4px;min-width:0}
+.ref-pair figcaption{font-size:11.5px;color:var(--muted);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ref-pair img,.ref-pair iframe,.ref-pair .ref-none{width:100%;height:260px;border:1px solid var(--line);border-radius:8px;box-sizing:border-box;background:#ebe3dc}
+.ref-pair img,.ref-pair iframe,.ref-pair .ref-none{margin:0;max-width:none;display:block}.ref-pair img{object-fit:contain}.ref-pair iframe{display:block;cursor:grab}
+.ref-pair .ref-none{display:grid;place-items:center;padding:12px;text-align:center;font-size:12px;line-height:1.5;color:var(--muted);background:var(--hover)}
+.ref-pair.in-pop{margin:2px 0 12px}.ref-pair.in-pop img,.ref-pair.in-pop iframe,.ref-pair.in-pop .ref-none{height:200px}
+.hover-pop:has(.ref-pair){width:min(560px,calc(100vw - 24px))}
 .hover-kot{height:0;overflow:hidden;margin:0 -20px}
 .hover-kot.ready{height:230px;margin:2px -20px 12px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);cursor:grab}
 .hover-kot iframe{display:block;width:100%;height:230px;border:0;background:#ebe3dc}
@@ -900,10 +908,12 @@ function inlineToDOM(parent,source,base,sel,depth=0){let buf='',bufBase=0;
  let callout=rem.match(/^\[!([A-Za-z]+)\]/);if(callout){emit();parent.appendChild(mk('span','callout-badge',callout[0]));i+=callout[0].length;continue}
  let comment=rem.match(/^%%([\s\S]*?)%%/);if(comment){token('comment','%%',comment[1],'%%',abs,false);i+=comment[0].length;continue}
  let footnote=rem.match(/^\[\^([^\]\n]+)\]/);if(footnote){token('footnote','[^',footnote[1],']',abs,false);parent.lastElementChild.dataset.footnote=footnote[1];i+=footnote[0].length;continue}
- let embed=rem.match(/^!\[\[([^\]\n]+)\]\]/);if(embed){token('embed','![[',embed[1],']]',abs,false);parent.lastElementChild.dataset.wiki=embed[1];i+=embed[0].length;continue}
+ let embed=rem.match(/^!\[\[([^\]\n]+)\]\](?!\()/);if(embed){token('embed','![[',embed[1],']]',abs,false);parent.lastElementChild.dataset.wiki=embed[1];i+=embed[0].length;continue}
  let math=rem.match(/^\$([^$\n]+)\$/);if(math){token('math','$',math[1],'$',abs,false);renderBasicMath(parent.lastElementChild.querySelector('.md-token-body'),math[1]);i+=math[0].length;continue}
- let wiki=rem.match(/^\[\[([^\]\n]+)\]\]/);
- if(wiki){token('wiki','[[',wiki[1],']]',abs,false);let el=parent.lastElementChild;let target=wikiTarget(wiki[1]);el.dataset.wiki=wiki[1];if(wiki[1].includes('|')){let parts=wiki[1].split('|');let mid=el.querySelector('.md-token-body');mid.replaceChildren(mk('span','wiki-targetpart',parts.slice(0,-1).join('|')+'|'),mk('span','wiki-alias',parts.at(-1)))}el.title='Clique para abrir '+target+' · Alt+clique para editar';const tn=resolveWiki(wiki[1]),st=tn?noteSmartTags(tn):[];el.classList.toggle('wiki-missing',!tn);if(st.length){el.classList.add('wiki-smart');el.style.setProperty('--wiki-line',genGlyphFill(st).replace('linear-gradient(45deg','linear-gradient(90deg'))}i+=wiki[0].length;continue}
+ // [[Objeto|ref]](imagem.png): a link to the note that carries the object's reference image, shown with its
+ // 3D asset in the hover preview; with ! in front the pair (ref on the left, object on the right) shows under the line.
+ let wiki=rem.match(/^(!?)\[\[([^\]\n]+)\]\](?:\(([^\s)]+)\))?/);if(wiki&&wiki[1]&&!wiki[3])wiki=null;
+ if(wiki){const ref=wiki[3];wiki=[wiki[0],wiki[2]];token('wiki',(ref&&rem[0]==='!'?'!':'')+'[[',wiki[1],']]'+(ref?'('+ref+')':''),abs,false);let el=parent.lastElementChild;let target=wikiTarget(wiki[1]);el.dataset.wiki=wiki[1];if(ref){el.dataset.ref=ref;el.classList.add(rem[0]==='!'?'wiki-pair':'wiki-ref')}if(wiki[1].includes('|')){let parts=wiki[1].split('|');let mid=el.querySelector('.md-token-body');mid.replaceChildren(mk('span','wiki-targetpart',parts.slice(0,-1).join('|')+'|'),mk('span','wiki-alias',parts.at(-1)))}el.title='Clique para abrir '+target+(ref?' · ⌘ sobre o link mostra a ref':'')+' · Alt+clique para editar';const tn=resolveWiki(wiki[1]),st=tn?noteSmartTags(tn):[];el.classList.toggle('wiki-missing',!tn);if(st.length){el.classList.add('wiki-smart');el.style.setProperty('--wiki-line',genGlyphFill(st).replace('linear-gradient(45deg','linear-gradient(90deg'))}i+=wiki[0].length;continue}
  let link=rem.match(/^(!?)\[([^\]\n]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+)\)/)||rem.match(/^(!)\[([^\]\n]+)\]\(((?![a-z][a-z0-9+.-]*:|\/\/)[^\s)]+)\)/i);if(link){token(link[1]?'image':'link',link[1]+'[',link[2],']('+link[3]+')',abs,!link[1]);i+=link[0].length;continue}
  let hit=false;for(let [m,k] of [['**','bold'],['__','bold'],['~~','strike'],['==','highlight'],['`','code'],['*','italic'],['_','italic']]){if(!rem.startsWith(m))continue;if(m==='_'&&(i>0&&/[\p{L}\p{N}]/u.test(source[i-1])))continue;let end=findInlineClose(source,i,m);if(end<=i+m.length||source.slice(i+m.length,end).includes('\n'))continue;let open=m,kk=k,inner=source.slice(i+m.length,end);if(k==='highlight'){const c=inner.match(HL_COLOR);if(c&&c[0].length<inner.length){open=m+c[0];inner=inner.slice(c[0].length);kk='highlight hl-'+HL_COLORS[c[0]]}}token(kk,open,inner,m,abs,k!=='code');i=end+m.length;hit=true;break}if(hit)continue;
  let tag=rem.match(/^##?[\p{L}\p{N}][\p{L}\p{N}_\/-]*/u);if(tag&&(i===0||/\s|\(/.test(source[i-1]))){emit();if(tag[0][1]==='#'){const name=tag[0].slice(2),to=abs+tag[0].length,st=mk('span','md-token kind-smart smart-tag st-'+smartColor(name));st.spellcheck=false;st.dataset.from=abs;st.dataset.bodyStart=abs+2;st.dataset.bodyEnd=to;st.dataset.to=to;st.title='Ver notas com ##'+name+' (na linha em edição: ⌘-clique)';if((sel.anchor>abs&&sel.anchor<to)||(sel.focus>abs&&sel.focus<to)||(sel.anchor!==sel.focus&&Math.min(sel.anchor,sel.focus)<to&&Math.max(sel.anchor,sel.focus)>abs))st.classList.add('md-open');st.appendChild(marker('##'));st.appendChild(mk('span','md-token-body',name));parent.appendChild(st)}else{const h=mk('span','hash-tag',tag[0]);h.spellcheck=false;parent.appendChild(h)}i+=tag[0].length;continue}
@@ -1761,7 +1771,7 @@ function paintQueries(sel){if(!queryBlocks.length)return;const left=Math.min(sel
 function refreshRichPreviews(){
  // The visual previews contain only canvases/images, so textContent stays identical to Markdown.
  let fenceStart=-1,language='';queryBlocks=[];for(const line of lineData){const el=line.el;
-  el.querySelectorAll(':scope > .md-visual:not(.kot-embed),:scope > .md-render-image').forEach(n=>n.remove());el.classList.remove('q-src','q-host','q-open');let oldEmbed=el.querySelector(':scope > .kot-embed');
+  el.querySelectorAll(':scope > .md-visual:not(.kot-embed):not(.ref-pair),:scope > .md-render-image').forEach(n=>n.remove());el.classList.remove('q-src','q-host','q-open');let oldEmbed=el.querySelector(':scope > .kot-embed');
   if(line.info.type==='fence'){
    if(fenceStart<0){fenceStart=line.i;language=line.info.language.toLowerCase()}
    else{if(['mermaid','mmd'].includes(language))drawMermaidPreview(el,lineData.slice(fenceStart+1,line.i).map(l=>l.raw).join('\n'));
@@ -1772,9 +1782,11 @@ function refreshRichPreviews(){
     fenceStart=-1;language=''}
   }
   if(oldEmbed)oldEmbed.remove();
-  if(line.info.type==='plain'){const m=line.raw.match(/^\s*!\[(.*?)\]\(([^\s)]+)\)\s*$/),src=m&&imageSrc(m[2]);
+  if(line.info.type==='plain'){const m=line.raw.match(/^\s*!\[(?!\[)(.*?)\]\(([^\s)]+)\)\s*$/),src=m&&imageSrc(m[2]);
    if(src){const img=document.createElement('img');img.className='md-render-image';img.src=src;img.alt=m[1];img.contentEditable='false';img.loading='lazy';img.referrerPolicy='no-referrer';el.appendChild(img)}
   }
+  {const old=[...el.querySelectorAll(':scope > .ref-pair')],pairs=line.info.type==='code'?[]:[...line.raw.matchAll(/!\[\[([^\]\n]+)\]\]\(([^\s)]+)\)/g)];
+   for(const m of pairs){const k=refPairKey(m[1],m[2]),i=old.findIndex(o=>o.dataset.key===k);el.appendChild(i<0?refPair(m[1],m[2]):old.splice(i,1)[0])}for(const o of old)o.remove()}
   if(line.raw.includes('![[')){const m=line.raw.match(/!\[\[([^\]]+)\]\]/);if(m){let note=resolveWiki(m[1]);if(note){let canvas=document.createElement('canvas');canvas.className='md-visual';canvas.contentEditable='false';canvas.width=650;canvas.height=95;canvas.style.width='100%';canvas.style.height='auto';let ctx=canvas.getContext('2d');ctx.fillStyle='#e7d6ca';ctx.fillRect(0,0,650,95);ctx.fillStyle='#493830';ctx.font='bold 19px sans-serif';ctx.fillText(title(note).slice(0,50),18,33);ctx.font='15px sans-serif';ctx.fillText(preview(note).slice(0,79),18,66);el.appendChild(canvas)}}}
  }
  paintQueries(selectionState);
@@ -1950,12 +1962,12 @@ function previewDOM(md,max=90){const box=mk('div','editor hover-body');let inCod
   if(inCode||info.type==='code'||info.type==='table'||info.type==='yaml')content.textContent=info.body??raw;else if(info.gen)genBodyDOM(content,info,raw,0,sl);else inlineToDOM(content,info.body,0,sl);
   if(!raw.trim())content.appendChild(document.createElement('br'));line.appendChild(content);box.appendChild(line)}
  if(i<lines.length)box.appendChild(mk('div','hover-more','…'));return box}
-function hoverShow(el){const n=hoverNote(el);if(!n||n.deleted)return;const level=hov.pops.findIndex(p=>p.el.contains(el))+1;hoverClose(level);
+function hoverShow(el){const n=hoverNote(el);if(el.dataset.ref&&(!n||n.deleted)){refHoverShow(el);return}if(!n||n.deleted)return;const level=hov.pops.findIndex(p=>p.el.contains(el))+1;hoverClose(level);
  const pop=mk('div','hover-pop');pop.dataset.note=n.id;pop.setAttribute('role','tooltip');
  if(n.src)pop.appendChild(mk('div','hover-folder',n.src.name));
  const first=(n.md.split('\n').find(l=>l.trim())||'');if(n.src||!/^#\s/.test(first))pop.appendChild(mk('div','hover-title',title(n)));
  const meta=mk('div','paper-meta');renderPaperMeta(n,meta);if(!meta.classList.contains('hide'))pop.appendChild(meta);
- const k3=kotHoverBox(n);if(k3)pop.appendChild(k3);
+ const k3=el.dataset.ref?refPair(el.dataset.wiki,el.dataset.ref,true):kotHoverBox(n);if(k3)pop.appendChild(k3);
  const body=n.md.trim()?previewDOM(n.md):mk('div','hover-empty','Nota vazia');pop.appendChild(body);
  document.body.appendChild(pop);pop._anchor=el.getBoundingClientRect();hoverPlace(pop);
  // Whatever changes its size later (the 3D view opening, images loading), it stays inside the window.
@@ -1971,6 +1983,19 @@ function kotEmbed(lines,old){const L=lines.map(s=>s.trim()).filter(Boolean),path
  if(live){const f=document.createElement('iframe');f.setAttribute('sandbox','allow-scripts allow-same-origin');f.setAttribute('allow','local-network-access; local-network; loopback-network');f.setAttribute('referrerpolicy','no-referrer');f.title='Kingdom of Tales: '+path;f.style.height=h+'px';f.src=kot.base+'/'+path;host.appendChild(f)}
  else host.appendChild(mk('div','kot-embed-off',ok?'Página do Kingdom of Tales ('+path+'): ligue o plugin Kingdom of Tales em Plugins, no computador onde está o projeto.':'Bloco jogo: a primeira linha deve ser o caminho de uma página do projeto, como equipamentos.html.'));
  return host}
+// Ref and object side by side: the reference image (path as in an image line) and the asset in 3D.
+function refPairName(w){const n=resolveWiki(w);return (n?title(n):wikiTarget(w)).trim()}
+function refPairKey(w,path){return (kot?.on&&innerWidth>=WS_MIN&&!kotTouch()?kot.base:'off')+'|'+refPairName(w)+'|'+(imageSrc(path)||path)}
+function refPair(w,path,inPop){const t=refPairName(w),src=imageSrc(path),box=mk('div','md-visual ref-pair'+(inPop?' in-pop':''));box.contentEditable='false';box.dataset.key=refPairKey(w,path);
+ const side=(cls,cap)=>{const f=mk('figure','ref-side '+cls);box.appendChild(f);f.appendChild(mk('figcaption','',cap));return f};
+ const a=side('ref-img','Ref');if(src){const img=document.createElement('img');img.src=src;img.alt='Ref de '+t;img.loading='lazy';img.referrerPolicy='no-referrer';img.onerror=()=>img.replaceWith(mk('div','ref-none','Imagem não encontrada: '+path));a.insertBefore(img,a.firstChild)}else a.insertBefore(mk('div','ref-none','Para ver a ref ('+path+'), ligue o plugin Kingdom of Tales'),a.firstChild);
+ const b=side('ref-obj',t||'Objeto');if(kot?.on&&innerWidth>=WS_MIN&&!kotTouch()&&t){const known=kot.known.get(t);if(known===null)b.insertBefore(mk('div','ref-none','Sem asset 3D'),b.firstChild);else{const f=document.createElement('iframe');f.setAttribute('sandbox','allow-scripts allow-same-origin');f.setAttribute('allow','local-network-access; local-network; loopback-network');f.setAttribute('referrerpolicy','no-referrer');f.title='Asset 3D de '+t;f.src=known?kot.base+'/'+known+(known.includes('?')?'&':'?')+'ui=0':kot.base+'/nota.html?name='+encodeURIComponent(t)+'&v='+kot.v;b.insertBefore(f,b.firstChild)}}
+ else b.insertBefore(mk('div','ref-none','O 3D aparece com o plugin Kingdom of Tales ligado, no computador'),b.firstChild);
+ return box}
+// The hover of a ref link whose note does not exist yet: just the pair.
+function refHoverShow(el){const level=hov.pops.findIndex(p=>p.el.contains(el))+1;hoverClose(level);const pop=mk('div','hover-pop');pop.setAttribute('role','tooltip');
+ pop.appendChild(mk('div','hover-title',refPairName(el.dataset.wiki)));pop.appendChild(refPair(el.dataset.wiki,el.dataset.ref,true));document.body.appendChild(pop);pop._anchor=el.getBoundingClientRect();hoverPlace(pop);
+ if(window.ResizeObserver)new ResizeObserver(()=>{if(pop.isConnected)hoverPlace(pop)}).observe(pop);hov.pops.push({el:pop,anchor:el,id:null})}
 function kotHoverBox(n){if(!kot?.on||innerWidth<WS_MIN||kotTouch())return null;const t=title(n).trim(),known=kot.known.get(t);if(!t||known===null)return null;
  const box=mk('div','hover-kot'+(known?' ready':'')),f=document.createElement('iframe');f.setAttribute('sandbox','allow-scripts allow-same-origin');f.setAttribute('allow','local-network-access; local-network; loopback-network');f.setAttribute('referrerpolicy','no-referrer');f.title='Asset 3D de '+t;
  f.src=known?kot.base+'/'+known+(known.includes('?')?'&':'?')+'ui=0':kot.base+'/nota.html?name='+encodeURIComponent(t)+'&v='+kot.v;box.appendChild(f);return box}
@@ -2147,6 +2172,7 @@ function kotRefresh(){try{if(!kot)return;const n=findNote(),t=kot.on&&innerWidth
 const kotHref=h=>typeof h==='string'&&/^[\w.-]+\.html(\?[\w=&%.-]*)?$/.test(h);
 addEventListener('message',e=>{const d=e.data;if(!kot.on||d?.type!=='kot-asset'||e.origin!==kot.base||typeof d.name!=='string')return;
  if(!d.error)kot.known.set(d.name,d.found&&kotHref(d.href)?d.href:null);
+ const pair=[...document.querySelectorAll('.ref-obj iframe')].find(f=>f.contentWindow===e.source);if(pair){if(!d.error&&!(d.found&&kotHref(d.href)))pair.replaceWith(mk('div','ref-none','Sem asset 3D'));return}
  const box=[...document.querySelectorAll('.hover-kot')].find(b=>b.firstChild?.contentWindow===e.source);
  if(box){if(d.found&&kotHref(d.href)){box.classList.add('ready');const pop=box.closest('.hover-pop');if(pop)hoverPlace(pop)}else box.remove();return}
  if(e.source!==$('kotFrame').contentWindow||d.name!==kot.name)return;
