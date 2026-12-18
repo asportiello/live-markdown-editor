@@ -914,7 +914,7 @@ function inlineToDOM(parent,source,base,sel,depth=0){let buf='',bufBase=0;
  // 3D asset in the hover preview; with ! in front the pair (ref on the left, object on the right) shows under the line.
  let wiki=rem.match(/^(!?)\[\[([^\]\n]+)\]\](?:\(([^\s)]+)\))?/);if(wiki&&wiki[1]&&!wiki[3])wiki=null;
  if(wiki){const ref=wiki[3];wiki=[wiki[0],wiki[2]];token('wiki',(ref&&rem[0]==='!'?'!':'')+'[[',wiki[1],']]'+(ref?'('+ref+')':''),abs,false);let el=parent.lastElementChild;let target=wikiTarget(wiki[1]);el.dataset.wiki=wiki[1];if(ref){el.dataset.ref=ref;el.classList.add(rem[0]==='!'?'wiki-pair':'wiki-ref')}if(wiki[1].includes('|')){let parts=wiki[1].split('|');let mid=el.querySelector('.md-token-body');mid.replaceChildren(mk('span','wiki-targetpart',parts.slice(0,-1).join('|')+'|'),mk('span','wiki-alias',parts.at(-1)))}el.title='Clique para abrir '+target+(ref?' · ⌘ sobre o link mostra a ref':'')+' · Alt+clique para editar';const tn=resolveWiki(wiki[1]),st=tn?noteSmartTags(tn):[];el.classList.toggle('wiki-missing',!tn);if(st.length){el.classList.add('wiki-smart');el.style.setProperty('--wiki-line',genGlyphFill(st).replace('linear-gradient(45deg','linear-gradient(90deg'))}i+=wiki[0].length;continue}
- let link=rem.match(/^(!?)\[([^\]\n]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+)\)/)||rem.match(/^(!)\[([^\]\n]+)\]\(((?![a-z][a-z0-9+.-]*:|\/\/)[^\s)]+)\)/i);if(link){token(link[1]?'image':'link',link[1]+'[',link[2],']('+link[3]+')',abs,!link[1]);i+=link[0].length;continue}
+ let link=rem.match(/^(!?)\[([^\]\n]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+)\)/)||rem.match(/^(!)\[([^\]\n]+)\]\(((?![a-z][a-z0-9+.-]*:|\/\/)[^\s)]+)\)/i)||rem.match(/^(!)\[([^\]\n]+)\]\((img:[\w-]+)\)/);if(link){token(link[1]?'image':'link',link[1]+'[',link[2],']('+link[3]+')',abs,!link[1]);i+=link[0].length;continue}
  let hit=false;for(let [m,k] of [['**','bold'],['__','bold'],['~~','strike'],['==','highlight'],['`','code'],['*','italic'],['_','italic']]){if(!rem.startsWith(m))continue;if(m==='_'&&(i>0&&/[\p{L}\p{N}]/u.test(source[i-1])))continue;let end=findInlineClose(source,i,m);if(end<=i+m.length||source.slice(i+m.length,end).includes('\n'))continue;let open=m,kk=k,inner=source.slice(i+m.length,end);if(k==='highlight'){const c=inner.match(HL_COLOR);if(c&&c[0].length<inner.length){open=m+c[0];inner=inner.slice(c[0].length);kk='highlight hl-'+HL_COLORS[c[0]]}}token(kk,open,inner,m,abs,k!=='code');i=end+m.length;hit=true;break}if(hit)continue;
  let tag=rem.match(/^##?[\p{L}\p{N}][\p{L}\p{N}_\/-]*/u);if(tag&&(i===0||/\s|\(/.test(source[i-1]))){emit();if(tag[0][1]==='#'){const name=tag[0].slice(2),to=abs+tag[0].length,st=mk('span','md-token kind-smart smart-tag st-'+smartColor(name));st.spellcheck=false;st.dataset.from=abs;st.dataset.bodyStart=abs+2;st.dataset.bodyEnd=to;st.dataset.to=to;st.title='Ver notas com ##'+name+' (na linha em edição: ⌘-clique)';if((sel.anchor>abs&&sel.anchor<to)||(sel.focus>abs&&sel.focus<to)||(sel.anchor!==sel.focus&&Math.min(sel.anchor,sel.focus)<to&&Math.max(sel.anchor,sel.focus)>abs))st.classList.add('md-open');st.appendChild(marker('##'));st.appendChild(mk('span','md-token-body',name));parent.appendChild(st)}else{const h=mk('span','hash-tag',tag[0]);h.spellcheck=false;parent.appendChild(h)}i+=tag[0].length;continue}
  buf+=source[i++];}
@@ -1783,7 +1783,7 @@ function refreshRichPreviews(){
   }
   if(oldEmbed)oldEmbed.remove();
   if(line.info.type==='plain'){const m=line.raw.match(/^\s*!\[(?!\[)(.*?)\]\(([^\s)]+)\)\s*$/),src=m&&imageSrc(m[2]);
-   if(src){const img=document.createElement('img');img.className='md-render-image';img.src=src;img.alt=m[1];img.contentEditable='false';img.loading='lazy';img.referrerPolicy='no-referrer';el.appendChild(img)}
+   if(src){const img=document.createElement('img');img.className='md-render-image';img.src=src;img.alt=m[1];if(m[2].startsWith('img:'))img.dataset.img=m[2].slice(4);img.contentEditable='false';img.loading='lazy';img.referrerPolicy='no-referrer';el.appendChild(img)}
   }
   {const old=[...el.querySelectorAll(':scope > .ref-pair')],pairs=line.info.type==='code'?[]:[...line.raw.matchAll(/!\[\[([^\]\n]+)\]\]\(([^\s)]+)\)/g)];
    for(const m of pairs){const k=refPairKey(m[1],m[2]),i=old.findIndex(o=>o.dataset.key===k);el.appendChild(i<0?refPair(m[1],m[2]):old.splice(i,1)[0])}for(const o of old)o.remove()}
@@ -1882,7 +1882,7 @@ ed.addEventListener('compositionend',()=>{
    syncNativeEdit('compose',snapshot);
  });
 });
-ed.addEventListener('paste',e=>{e.preventDefault();let t=e.clipboardData?.getData('text/plain')||'';if(t)replaceSelection(t.replace(/\r\n?/g,'\n'),'paste')});
+ed.addEventListener('paste',e=>{e.preventDefault();const pics=imgFiles(e.clipboardData);if(pics.length){imgInsert(pics);return}let t=e.clipboardData?.getData('text/plain')||'';if(t)replaceSelection(t.replace(/\r\n?/g,'\n'),'paste')});
 ed.addEventListener('copy',e=>{let s=selectionOffsets(),a=Math.min(s.anchor,s.focus),b=Math.max(s.anchor,s.focus);if(a!==b){e.preventDefault();e.clipboardData.setData('text/plain',doc.slice(a,b))}});
 ed.addEventListener('cut',e=>{let s=selectionOffsets(),a=Math.min(s.anchor,s.focus),b=Math.max(s.anchor,s.focus);if(a!==b){e.preventDefault();e.clipboardData.setData('text/plain',doc.slice(a,b));replaceRange(a,b,'',a,'cut')}});
 // Checkbox and review glyphs are buttons: taking focus on mousedown, the button is then removed by the
@@ -2215,9 +2215,41 @@ function setKot(on){kot.on=on;try{localStorage.setItem(key+'-kot',on?'on':'off')
 // Only on the computer that has the project: hidden on phones and tablets; the dialog checks that the
 // project's server answers on this machine, and the plugin can only be turned on where it does.
 function kotTouch(){return matchMedia('(pointer:coarse)').matches&&!matchMedia('(any-pointer:fine)').matches}
+// ── Pasted images: ![nome](img:ID). The picture is kept in IndexedDB on this device and, signed in,
+// in Firestore users/{uid}/images (sync.js uploads and downloads them through __notesBridge.images).
+const IMG_EMPTY='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',IMG_MAX=900000;
+const imgs={db:null,urls:new Map,loading:new Set,missing:new Set};
+function imgDb(){return imgs.db||(imgs.db=new Promise((res,rej)=>{const r=indexedDB.open('lme-images',1);r.onupgradeneeded=()=>r.result.createObjectStore('images',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))}
+async function imgTx(mode,fn){const db=await imgDb();return new Promise((res,rej)=>{const t=db.transaction('images',mode),q=fn(t.objectStore('images'));t.oncomplete=()=>res(q?.result);t.onerror=()=>rej(t.error)})}
+const imgGet=id=>imgTx('readonly',s=>s.get(id)),imgPut=rec=>imgTx('readwrite',s=>{s.put(rec)});
+async function imgPending(){return (await imgTx('readonly',s=>s.getAll())||[]).filter(r=>!r.uploaded)}
+async function imgMarkUploaded(id){const r=await imgGet(id);if(r&&!r.uploaded)await imgPut({...r,uploaded:true})}
+function imgShow(id,blob){const url=URL.createObjectURL(blob);imgs.urls.set(id,url);document.querySelectorAll('img[data-img="'+id+'"]').forEach(i=>i.src=url);return url}
+// The address to draw: the picture when it is at hand, an empty frame while it loads.
+function imgUrl(id){if(imgs.urls.has(id))return imgs.urls.get(id);imgLoad(id);return IMG_EMPTY}
+function imgLoad(id){if(imgs.loading.has(id))return;imgs.loading.add(id);(async()=>{let blob=(await imgGet(id).catch(()=>null))?.blob;
+ const fetch=window.__notesBridge?.images?.fetch;if(!blob&&fetch){blob=await fetch(id).catch(()=>null);if(blob)await imgPut({id,blob,uploaded:true,at:Date.now()}).catch(()=>{})}
+ if(blob){imgs.missing.delete(id);imgShow(id,blob)}else imgs.missing.add(id)})().finally(()=>imgs.loading.delete(id))}
+function imgFiles(dt){return [...(dt?.items||[])].filter(i=>i.kind==='file'&&i.type.startsWith('image/')).map(i=>i.getAsFile()).filter(Boolean)}
+// Screenshots are large PNGs: re-encode to WebP (JPEG where the browser cannot), at most 2400px wide,
+// small enough for one Firestore document.
+async function imgShrink(file){if(file.type==='image/gif'&&file.size<=IMG_MAX)return{blob:file};const bmp=await createImageBitmap(file),c=document.createElement('canvas'),x=c.getContext('2d');
+ const webp=(()=>{const t=document.createElement('canvas');t.width=t.height=1;return t.toDataURL('image/webp').startsWith('data:image/webp')})(),type=webp?'image/webp':'image/jpeg',base=Math.min(1,2400/Math.max(bmp.width,bmp.height));let blob=null;
+ for(const [k,q] of [[1,.86],[1,.74],[.75,.72],[.55,.7],[.4,.65],[.28,.6]]){c.width=Math.max(1,Math.round(bmp.width*base*k));c.height=Math.max(1,Math.round(bmp.height*base*k));if(!webp){x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height)}x.drawImage(bmp,0,0,c.width,c.height);
+  blob=await new Promise(r=>c.toBlob(r,type,q));if(blob&&blob.size<=IMG_MAX)break}
+ bmp.close?.();if(!blob||blob.size>IMG_MAX)throw new Error('imagem grande demais');return{blob,w:c.width,h:c.height}}
+// Put the pictures in the note at once, each on its own line; store them in the background.
+function imgInsert(files){const n=findNote();if(!n||n.deleted||readMode)return;const s=selectionOffsets(),a=Math.min(s.anchor,s.focus),b=Math.max(s.anchor,s.focus),lines=[];
+ for(const f of files){const id='i'+uid(),name=((f.name&&!/^image\.\w+$/i.test(f.name))?f.name.replace(/\.\w+$/,''):'imagem').replace(/[\[\]\n]/g,'').trim()||'imagem';
+  imgs.urls.set(id,URL.createObjectURL(f));lines.push('!['+name+'](img:'+id+')');
+  imgShrink(f).then(r=>imgPut({id,blob:r.blob,w:r.w,h:r.h,uploaded:false,at:Date.now()})).then(()=>window.__notesBridge?.images?.upload?.()).catch(err=>{console.error('imagem colada:',err);toast('Não foi possível guardar a imagem')})}
+ const text=(a>0&&doc[a-1]!=='\n'?'\n':'')+lines.join('\n')+'\n';replaceRange(a,b,text,a+text.length,'paste')}
+ed.addEventListener('dragover',e=>{if([...(e.dataTransfer?.items||[])].some(i=>i.kind==='file'&&i.type.startsWith('image/')))e.preventDefault()});
+ed.addEventListener('drop',e=>{const pics=[...(e.dataTransfer?.files||[])].filter(f=>f.type.startsWith('image/'));if(!pics.length)return;e.preventDefault();
+ const r=document.caretRangeFromPoint?.(e.clientX,e.clientY);if(r&&ed.contains(r.startContainer)){const p=nodePos(r.startContainer,r.startOffset);setSelection(p,p,true)}imgInsert(pics)});
 // The address of a Markdown image. A relative path ("../renders/x.png") in a note of a Mac folder
 // comes from the project's local server, with the plugin on: the folder (e.g. Lore) is served at its root.
-function imageSrc(u){if(/^https?:\/\//i.test(u))return u;
+function imageSrc(u){if(/^https?:\/\//i.test(u))return u;if(/^img:[\w-]+$/.test(u))return imgUrl(u.slice(4));
  try{if(!kot.on||/^[a-z][a-z0-9+.-]*:/i.test(u)||u.startsWith('//'))return null;const n=findNote();if(!n?.src?.name)return null;
   const dir=n.src.path.includes('/')?n.src.path.slice(0,n.src.path.lastIndexOf('/')+1):'';
   return new URL(u,kot.base+'/'+[n.src.name,...dir.split('/')].map(encodeURIComponent).join('/')).href}catch{return null}}
@@ -2262,7 +2294,7 @@ $('headingMenu').addEventListener('click',e=>{let b=e.target.closest('[data-leve
 $('markMenu').addEventListener('pointerdown',e=>e.preventDefault());$('markMenu').addEventListener('click',e=>{let b=e.target.closest('[data-hl]');if(!b)return;if(menuSelection){renderEditor(menuSelection.anchor,menuSelection.focus,true);menuSelection=null}markColor(b.dataset.hl==='none'?null:b.dataset.hl);closeMenus()});
 $('formatbar').addEventListener('pointerdown',e=>{if(e.target.closest('button')){menuSelection=selectionOffsets();e.preventDefault()}});$('formatbar').addEventListener('click',e=>{let b=e.target.closest('[data-cmd]');if(b)toolbar(b.dataset.cmd)});
 $('importFile').addEventListener('change',async e=>{let id;for(let f of e.target.files){let md=(await f.text()).replace(/\r\n?/g,'\n');if(!md.trim())continue;id=uid();notes.unshift({id,md,createdAt:now(),updatedAt:now(),pinned:false,deleted:false,archived:false})}e.target.value='';if(id){section='all';persist();renderNav();choose(id);toast('Markdown importado')}});
-$('imageFile').addEventListener('change',e=>{let f=e.target.files?.[0];e.target.value='';if(!f)return;toast('Imagens locais não são incorporadas ao Markdown. Use um URL público.');let url=prompt('URL público da imagem:','https://');if(url&&/^https?:\/\//.test(url)){let name=f.name.replace(/[\]\[]/g,'');replaceSelection('!['+name+']('+url+')','format')}});
+$('imageFile').addEventListener('change',e=>{const f=[...(e.target.files||[])].filter(f=>f.type.startsWith('image/'));e.target.value='';if(f.length)imgInsert(f)});
 $('mobileNav').addEventListener('click',()=>$('nav').classList.toggle('open'));
 // Phone swipes: right goes editor → list → menu (the list narrows beside it), left goes back.
 // The panel follows the finger; on release it finishes the move, or goes back when the drag was short and slow.
@@ -2396,6 +2428,9 @@ window.__notesBridge={onPersist:null,newId:uid,seedMd:Object.fromEntries(seed.ma
   // The open note changed elsewhere: replace the editor text too, or the next flush() would write the old text back.
   if(cur.md!==doc){doc=cur.md;history=[];redo=[];const L=doc.length;renderEditor(Math.min(sel.anchor,L),Math.min(sel.focus,L),focused)}
   renderChrome()}};
+window.__notesBridge.images={fetch:null,upload:null,pending:imgPending,markUploaded:imgMarkUploaded,
+ // Signed in now: pictures that were not on this device can be downloaded.
+ ready(){for(const id of [...imgs.missing]){imgs.missing.delete(id);imgLoad(id)}}};
 // Noninteractive test hooks: read-only state for automated verification.
 window.__mdDebug={get markdown(){return doc},get lines(){return lineData.map(l=>({start:l.start,type:l.info.type,level:l.info.level,indent:l.info.indent,raw:l.raw}))},select(a,b=a){setSelection(a,b,true)},renderOutline,tableChange,tableNav,insertTable,insertFootnote,openWiki,renameCurrent,get notes(){return notes.map(n=>({id:n.id,title:title(n),generatedFrom:n.generatedFrom||null,md:n.md}))},get genPending(){return [...genPending]}};
 })();

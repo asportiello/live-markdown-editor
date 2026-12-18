@@ -9,6 +9,7 @@ import {
 import { initializeFirestore, memoryLocalCache, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore';
 import { createEngine } from './engine.js';
 import { firebaseConfig, firestoreTransport } from './firestore.js';
+import { imageSync } from './images.js';
 
 const bridge = window.__notesBridge;
 
@@ -23,7 +24,7 @@ function start() {
       : persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
   });
   const ui = createUi();
-  let engine = null;
+  let engine = null, images = null;
 
   function localBaseStore(uid) {
     const key = 'live-md-sync-v1:' + uid;
@@ -35,6 +36,8 @@ function start() {
 
   onAuthStateChanged(auth, user => {
     if (engine) { engine.stop(); engine = null; }
+    if (images) { images.stop(); images = null; }
+    if (bridge.images) { bridge.images.fetch = null; bridge.images.upload = null; }
     bridge.onPersist = null;
     ui.setUser(user);
     if (!user) return;
@@ -54,9 +57,17 @@ function start() {
       onStatus: s => ui.setStatus(s),
     });
     bridge.onPersist = () => engine && engine.schedule();
+    // Pasted images: send the ones only this device has, and let the editor download the others.
+    if (bridge.images) {
+      images = imageSync(db, user.uid, bridge.images);
+      bridge.images.fetch = images.fetch;
+      bridge.images.upload = images.upload;
+      images.upload();
+      bridge.images.ready();
+    }
   });
 
-  addEventListener('online', () => engine && engine.pushNow());
+  addEventListener('online', () => { if (engine) engine.pushNow(); if (images) images.upload(); });
   document.addEventListener('visibilitychange', () => engine && engine.pushNow());
   addEventListener('pagehide', () => engine && engine.pushNow());
 
