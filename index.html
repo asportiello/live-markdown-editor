@@ -624,7 +624,17 @@ function normalizeWikiName(value){return String(value||'').trim().replace(/\.md$
 function wikiTarget(raw){return String(raw||'').split('|')[0].split('#')[0].trim().replace(/\.md$/i,'')}
 function wikiSection(raw){return String(raw||'').split('|')[0].split('#').slice(1).join('#').trim()}
 function noteSlug(text){return normalizeWikiName(text.replace(/^#{1,6}\s+/,'' )).replace(/[^\p{L}\p{N} _-]/gu,'').replace(/\s+/g,'-')}
-function resolveWiki(raw){let target=normalizeWikiName(wikiTarget(raw));if(!target)return findNote();return notes.find(n=>!n.deleted&&!n.archived&&(normalizeWikiName(title(n))===target||normalizeWikiName(n.id)===target))||null}
+// Title index for wiki links and [-] items. A master list asks for hundreds of titles per keystroke; scanning every
+// note for each one froze typing. Built once per task (like genIndex), rebuilt when the note count changes, and a hit
+// is re-checked against the live note, so a note deleted, archived or renamed in the same task is never returned.
+let wikiIdx=null;
+function titleIndex(){if(wikiIdx&&wikiIdx.len===notes.length)return wikiIdx;const byTitle=new Map(),bySrc=new Map(),byId=new Map();
+ notes.forEach((n,i)=>{if(n.deleted||n.archived)return;const t=normalizeWikiName(title(n));if(!byTitle.has(t))byTitle.set(t,i);if(n.src&&!bySrc.has(t))bySrc.set(t,i);const d=normalizeWikiName(n.id);if(d&&!byId.has(d))byId.set(d,i)});
+ wikiIdx={len:notes.length,byTitle,bySrc,byId};setTimeout(()=>{wikiIdx=null},0);return wikiIdx}
+function wikiPick(pairs,ok){for(let pass=0;pass<2;pass++){const ix=titleIndex();let best=-1;for(const [map,key] of pairs){const i=map(ix).get(key);if(i!=null&&(best<0||i<best))best=i}
+ if(best<0)return null;const n=notes[best];if(n&&!n.deleted&&!n.archived&&ok(n))return n;wikiIdx=null}
+ return null}
+function resolveWiki(raw){let target=normalizeWikiName(wikiTarget(raw));if(!target)return findNote();return wikiPick([[x=>x.byTitle,target],[x=>x.byId,target]],n=>normalizeWikiName(title(n))===target||normalizeWikiName(n.id)===target)}
 function openWiki(raw,ask=true){let target=wikiTarget(raw),sectionPart=wikiSection(raw);if(!target&&!sectionPart)return;let note=resolveWiki(raw);
  // A link in a file from a Mac folder creates its note as a file in that same folder (and subfolder).
  if(!note){const from=findNote(),src=from?.src;let path='';
@@ -646,7 +656,7 @@ const QUERY_BLOCK=/^[ \t]*(`{3,}|~{3,})[ \t]*consulta[ \t]*$[\s\S]*?(?:^[ \t]*\1
 const stripQueries=md=>typeof md==='string'&&/consulta/i.test(md)?md.replace(QUERY_BLOCK,''):md;
 const smartNames=n=>[...(stripQueries(n?.md||'').matchAll(/(?:^|\s)##([\p{L}\p{N}][\p{L}\p{N}_\/-]*)/gu))].map(m=>m[1].toLowerCase());
 // Per-event caches (smart tag colors, generator index), rebuilt after any edit.
-let smartIdx=null,genIdx=null;var tagParIdx=null;function dropIdx(){smartIdx=genIdx=null;tagParIdx=null}
+let smartIdx=null,genIdx=null;var tagParIdx=null;function dropIdx(){smartIdx=genIdx=null;tagParIdx=null;wikiIdx=null}
 // Supertag hierarchy: a line "##inimigo : ##chefe" (or "##personagem : ##aliado ##cavaleiro"), in any
 // note, makes the tags on the right sub-tags of the one on the left: their notes also count as it.
 // Master lists: notes whose front matter says `master: true`. Only they generate notes (`[-]`
@@ -699,7 +709,9 @@ function tags(n){const own=[...ownText(n).matchAll(/(?:^|\s)##?([\p{L}\p{N}][\p{
 // Colored highlights, as in Bear: ==🟣text== (the emoji is part of the hidden marker).
 const HL_COLORS={'🔴':'red','🟠':'orange','🟡':'yellow','🟢':'green','🔵':'blue','🟣':'purple'},HL_COLOR=/^(?:🔴|🟠|🟡|🟢|🔵|🟣)/u;
 function plain(s){return s.replace(/==(?:🔴|🟠|🟡|🟢|🔵|🟣)/gu,'==').replace(/^\s{0,3}#{1,6}\s+/,'').replace(/^\s*(?:[-+*]|\d+[.)]|\[-\])\s+(?:\[[ xX]\]\s*)?/,'').replace(/\*\*|__|~~|==|`|\*/g,'').replace(/\[([^\]]+)\]\([^)]+\)/g,'$1').trim()}
-function title(n){if(n?.src)return n.src.path.split('/').pop().replace(/\.md$/i,'')||'Sem título';return n?plain(stripFM(n.md).split('\n').find(l=>l.trim())||'').slice(0,96)||'Sem título':'Sem título'}
+// title() runs for every note on every wiki/[-] lookup: cache it per note object until its md changes.
+const titleMemo=new WeakMap();
+function title(n){if(n?.src)return n.src.path.split('/').pop().replace(/\.md$/i,'')||'Sem título';if(!n)return 'Sem título';const c=titleMemo.get(n);if(c&&c.md===n.md)return c.t;const t=plain(stripFM(n.md).split('\n').find(l=>l.trim())||'').slice(0,96)||'Sem título';titleMemo.set(n,{md:n.md,t});return t}
 function preview(n){return stripFM(n.md).split('\n').map(plain).filter(Boolean).slice(n.src?0:1,n.src?2:3).join(' · ').slice(0,145)}
 function shortDate(s){let d=new Date(s),x=new Date();return d.toDateString()===x.toDateString()?'Hoje':d.toLocaleDateString('pt-BR',{day:'2-digit',month:'short'})}
 function longDate(s){return new Date(s).toLocaleDateString('pt-BR',{day:'numeric',month:'long',year:'numeric'})}
@@ -1588,7 +1600,7 @@ function genTitle(raw){return genTitles(raw)[0]||''}
 function genParts(body){const out=[],re=/\s+&\s+/g;let at=0,m;while((m=re.exec(body))){out.push([at,m.index]);at=m.index+m[0].length}out.push([at,body.length]);return out}
 function genNameTitle(s){const name=genName(s);return plain(name)?title({md:'# '+name}):''}
 function genTitles(raw){const g=genSplit(raw);return g?genParts(g.body).map(([a,b])=>genNameTitle(g.body.slice(a,b))).filter(Boolean):[]}
-function genFind(t){const k=normalizeWikiName(t),kf=normalizeWikiName(String(t||'').replace(/[\/\\:]/g,'-').replace(/^\.+/,''));return k?notes.find(n=>!n.deleted&&!n.archived&&(normalizeWikiName(title(n))===k||!!n.src&&normalizeWikiName(title(n))===kf))||null:null}
+function genFind(t){const k=normalizeWikiName(t),kf=normalizeWikiName(String(t||'').replace(/[\/\\:]/g,'-').replace(/^\.+/,''));return k?wikiPick([[x=>x.byTitle,k],[x=>x.bySrc,kf]],n=>{const nt=normalizeWikiName(title(n));return nt===k||!!n.src&&nt===kf}):null}
 // Path of a generated file: the list's subfolder plus the item's title, made safe as a file name.
 // A generator item's text: the title (before the trailing tags) is underlined in the diamond's colors once it is a note.
 function genBodyDOM(content,info,raw,base,sl){const m=(' '+info.body).match(GEN_TAIL),cut=m?Math.max(0,m.index-1):info.body.length;
